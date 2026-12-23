@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Village Wallet v2.5.1 - network security config
+
+  SECURITY: release builds trust ONLY:
+    1. the phone's built-in (system) certificates, and
+    2. a short list of well-known public root certificates bundled in res/raw.
+  Certificates a user (or a "setup" profile, work profile or malware) installs
+  themselves are NOT trusted, so nobody can intercept the app's traffic.
+
+  Why the bundled roots: older phones (e.g. Android 7.0) don't know the newer roots
+  that Cloudflare and many blockchain nodes now use (Let's Encrypt ISRG, Google Trust
+  Services, SSL.com). Newer Android versions already trust all of these. Copied from
+  Mozilla's CA list (certifi 2026.10.18).
+
+  Debug builds (VS Code / Android Studio) also accept user certificates for testing.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
+            <certificates src="@raw/isrg_root_x2" />
+            <certificates src="@raw/gts_root_r1" />
+            <certificates src="@raw/gts_root_r3" />
+            <certificates src="@raw/gts_root_r4" />
+            <certificates src="@raw/sslcom_tls_rsa_root_2022" />
+            <certificates src="@raw/sslcom_tls_ecc_root_2022" />
+            <certificates src="@raw/sslcom_root_rsa" />
+            <certificates src="@raw/sslcom_root_ecc" />
+        </trust-anchors>
+    </base-config>
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

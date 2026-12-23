@@ -24,17 +24,26 @@ No seed phrases. No accounts. Just a card, a PIN, and your crypto.
 
 ## ✨ What's New in v2.5.1
 
-> 🧪 **v2.5.1 is being tested and isn't on the Releases page yet.** Until it is, the newest download is an older build. The security limits described below apply to every version.
-
 ### 🔒 Security fixes
 - **Release APK signed with the project's own key** (earlier APKs were signed with a development key). One-time step: uninstall the old app, then install v2.5.1. Your funds are on your card, not in the app.
-- **App only trusts the phone's built-in certificates**, so a certificate installed on the phone can't be used to intercept the app's traffic (fake balances, gas prices or ENS answers).
+- **App ignores certificates the user installs on the phone**, so one can't be used to intercept the app's traffic (fake balances, gas prices or ENS answers). It trusts the phone's built-in certificates plus 9 public root certificates bundled with the app, so it also works on older phones (tested on Android 7.0).
 - **Payment refused if a card's key doesn't match the card's address** (damaged or tampered card).
 - **Card text read correctly**: ENS names with £, accents or emoji (e.g. 🇬🇧🇬🇧.eth) used to be garbled.
 - **Card generator makes v2 cards only**, and works fully offline: libraries are stored next to the page with integrity checks, no CDN.
 - **Recovery page reads v1 and v2 cards** (it couldn't read v2 before).
 - Payment confirmation screen now shows all its labels; missing translations fall back to English.
 - Card Generator link moved to GitHub Pages; transaction history uses the project's Cloudflare proxy.
+
+### 🐛 Fixes
+- **Arbitrum, Base and Optimism payments** could fail with "max fee per gas less than block base fee" when the fee rose slightly before the payment went through. The app now allows headroom (you're only charged the actual fee) and uses a tiny tip instead of the library default.
+- **Merchant ENS name**: the address box no longer auto-capitalises or autocorrects, and spaces are removed before looking the name up.
+- 43 dependency warnings reduced: all critical ones fixed (minor and patch updates only).
+
+### ✅ Check your download
+The APK is signed with this certificate. Android shows it under the app's details, or check on a computer with `apksigner verify --print-certs app-release.apk`:
+```
+SHA-256: 6f:71:8e:a9:3e:9d:2b:31:d8:df:b4:15:a6:13:44:a4:4a:e0:2a:19:43:03:15:57:67:e5:06:8b:e3:3a:c6:15
+```
 
 ### From v2.5.0
 PBKDF2 card encryption (v2 format), API key removed from source, nonce check against double-spend, EIP-55 checksum check, RPC chain ID check, production logging stripped. See [`SECURITY-AUDIT-v2.5.0.md`](docs/SECURITY-AUDIT-v2.5.0.md) and the corrections below.
