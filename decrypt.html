@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Village Wallet - Recover Private Key (v2.5.1)</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 700px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 { font-size: 28px; margin-bottom: 10px; }
+        .warning {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin: 20px;
+            border-radius: 5px;
+            color: #856404;
+        }
+        .content { padding: 30px; }
+        .section { margin-bottom: 30px; }
+        .section h2 { color: #667eea; margin-bottom: 15px; font-size: 20px; }
+        .input-group { margin-bottom: 20px; }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+        input[type="text"], input[type="password"], textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: monospace;
+        }
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+        }
+        .btn:hover { opacity: 0.9; }
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .result-box {
+            background: #f8f9fa;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+            display: none;
+        }
+        .result-box.show { display: block; }
+        .result-box.error {
+            background: #f8d7da;
+            border-color: #dc3545;
+        }
+        .result-value {
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 12px;
+            word-break: break-all;
+            border: 1px solid #e0e0e0;
+            margin: 10px 0;
+        }
+        .copy-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            font-size: 14px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        .copy-btn:hover { background: #218838; }
+        .success-msg {
+            color: #155724;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+        .error-msg {
+            color: #721c24;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+        .steps {
+            background: #e3f2fd;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .steps ol {
+            margin-left: 20px;
+        }
+        .steps li {
+            margin-bottom: 10px;
+            color: #333;
+        }
+        small { color: #666; font-size: 12px; display: block; margin-top: 5px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔓 Decrypt Private Key</h1>
+            <p>Use this tool to decrypt your Village Wallet private key</p>
+        </div>
+        
+        <div class="warning">
+            <strong>⚠️ SECURITY:</strong> This tool runs 100% offline in your browser. Your private key never leaves your device. For maximum security, disconnect from the internet before using this tool.
+        </div>
+        
+        <div class="content">
+            <div class="steps">
+                <h3>How to Use:</h3>
+                <ol>
+                    <li>Scratch off the coating on the back of your card</li>
+                    <li>Copy the encrypted private key (starts with "U2FsdGVk...")</li>
+                    <li>Enter your PIN (4-6 digits you set when ordering)</li>
+                    <li>Click "Decrypt"</li>
+                    <li>Import the private key to MetaMask or any wallet</li>
+                </ol>
+            </div>
+
+            <div class="section">
+                <h2>Decrypt Your Key</h2>
+                
+                <div class="input-group">
+                    <label for="encryptedKey">Encrypted Private Key:</label>
+                    <textarea 
+                        id="encryptedKey" 
+                        placeholder="U2FsdGVkX1+vupppqqWvj3mbjPXYq..."
+                    ></textarea>
+                    <small>Found on the back of your card under the scratch-off</small>
+                </div>
+                
+                <div class="input-group">
+                    <label for="pin">Your PIN (4-6 digits):</label>
+                    <input 
+                        type="password" 
+                        id="pin" 
+                        placeholder="1234"
+                        maxlength="6"
+                    >
+                    <small>The PIN you received with your card</small>
+                </div>
+                
+                <div class="input-group">
+                    <label for="cardSerial">Card Serial Number:</label>
+                    <input 
+                        type="text" 
+                        id="cardSerial" 
+                        placeholder="VLG-001"
+                    >
+                    <small>Found on the front of your card (e.g., VLG-001)</small>
+                </div>
+                
+                <button class="btn" onclick="decryptKey()">🔓 Decrypt Private Key</button>
+            </div>
+            
+            <div class="result-box" id="successResult">
+                <div class="success-msg">✅ Successfully Decrypted!</div>
+                <p><strong>Your Private Key:</strong></p>
+                <div class="result-value" id="privateKey"></div>
+                <button class="copy-btn" onclick="copyPrivateKey(this)">📋 Copy Private Key</button>
+                
+                <div style="margin-top: 20px;">
+                    <p><strong>⚠️ IMPORTANT:</strong></p>
+                    <ul style="margin-left: 20px; margin-top: 10px;">
+                        <li>Never share this private key with anyone</li>
+                        <li>Store it safely offline (write it down)</li>
+                        <li>Anyone with this key can access your funds</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="result-box error" id="errorResult">
+                <div class="error-msg">❌ Decryption Failed</div>
+                <p id="errorMessage"></p>
+                <p style="margin-top: 15px;">Common issues:</p>
+                <ul style="margin-left: 20px; margin-top: 10px;">
+                    <li>Wrong PIN</li>
+                    <li>Incorrect card serial number</li>
+                    <li>Encrypted key copied incorrectly</li>
+                </ul>
+            </div>
+            
+            <div class="section" style="margin-top: 40px;">
+                <h2>Import to MetaMask</h2>
+                <ol style="margin-left: 20px;">
+                    <li>Open MetaMask extension or app</li>
+                    <li>Click on your account icon → Import Account</li>
+                    <li>Select "Private Key"</li>
+                    <li>Paste your decrypted private key</li>
+                    <li>Click "Import"</li>
+                    <li>Your wallet is now in MetaMask! 🎉</li>
+                </ol>
+            </div>
+            
+            <div class="section" style="margin-top: 30px;">
+                <h2>Import to Other Wallets</h2>
+                <p><strong>Trust Wallet:</strong> Settings → Import → Private Key</p>
+                <p><strong>Coinbase Wallet:</strong> Settings → Import → Private Key</p>
+                <p><strong>Rainbow:</strong> Settings → Import → Private Key</p>
+                <p style="margin-top: 10px;"><small>All Ethereum wallets support private key import</small></p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Local, pinned, integrity-checked libraries: works offline, no CDN -->
+    <script src="lib/crypto-js-4.2.0.js" integrity="sha384-57VRFGvLpSky5EqUImBJSOkJI+6xYMONZqn8Zh70E+1DyMPpN1vQkaJaN4YqRmln"></script>
+    <script src="lib/ethers-5.7.2.umd.min.js" integrity="sha384-Htz1SE4Sl5aitpvFgr2j0sfsGUIuSXI6t8hEyrlQ93zflEF3a29bH2AvkUROUw7J"></script>
+    <script src="lib/card-format.js" integrity="sha384-Hla0ujE4G0BRddOxhzepZiGzBbbpM2/20c49/ol8zNKWXnN0hXbWwNy+afNiZ+43"></script>
+    <script>
+        // Reads BOTH card formats: v2 (current) and v1 (old cards).
+        function decryptKey() {
+            document.getElementById('errorResult').classList.remove('show');
+            document.getElementById('successResult').classList.remove('show');
+            var encryptedKey = document.getElementById('encryptedKey').value.trim();
+            var pin = document.getElementById('pin').value.trim();
+            var cardSerial = document.getElementById('cardSerial').value.trim();
+
+            if (!window.VWCard || !window.CryptoJS || !window.ethers) {
+                showError('The crypto libraries did not load. Keep the "lib" folder next to this page.');
+                return;
+            }
+            if (!encryptedKey) { showError('Please enter the encrypted private key'); return; }
+            if (!/^\d{4,6}$/.test(pin)) { showError('Please enter your PIN (4 to 6 digits)'); return; }
+            if (!cardSerial) { showError('Please enter your card serial number (e.g. VLG-001)'); return; }
+
+            // Accept the whole NFC JSON pasted in the first box as well
+            if (encryptedKey.charAt(0) === '{') {
+                try {
+                    var card = JSON.parse(encryptedKey);
+                    encryptedKey = card.ekey || card.encPrivKey || '';
+                } catch (e) { showError('That looks like card JSON but could not be read'); return; }
+            }
+
+            setTimeout(function () {
+                try {
+                    var privateKey = VWCard.decrypt(encryptedKey, pin, cardSerial);
+                    var address = new ethers.Wallet(privateKey).address;
+                    document.getElementById('privateKey').textContent = privateKey;
+                    var info = document.getElementById('recoveredInfo');
+                    if (!info) {
+                        info = document.createElement('p');
+                        info.id = 'recoveredInfo';
+                        info.style.marginTop = '10px';
+                        document.getElementById('privateKey').parentNode.appendChild(info);
+                    }
+                    info.textContent = 'Card format: ' + VWCard.formatOf(encryptedKey) + '. Address: ' + address +
+                        '. Check this matches the address on your card before moving funds.';
+                    document.getElementById('successResult').classList.add('show');
+                } catch (error) {
+                    showError('Could not decrypt the private key. Please check your PIN and card serial number.');
+                }
+            }, 50);
+        }
+
+        function showError(message) {
+            document.getElementById('errorMessage').textContent = message;
+            document.getElementById('errorResult').classList.add('show');
+        }
+
+        function copyPrivateKey(btn) {
+            var privateKey = document.getElementById('privateKey').textContent;
+            navigator.clipboard.writeText(privateKey).then(function () {
+                var originalText = btn.textContent;
+                btn.textContent = '\u2705 Copied!';
+                setTimeout(function () { btn.textContent = originalText; }, 2000);
+            }, function () {
+                alert('Failed to copy. Please select and copy manually.');
+            });
+        }
+
+        document.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') decryptKey();
+        });
+    </script>
+</body>
+</html>
