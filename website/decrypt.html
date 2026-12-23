@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Village Wallet - Decrypt Private Key</title>
+    <title>Village Wallet - Recover Private Key (v2.5.1)</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -200,7 +200,7 @@
                 <div class="success-msg">✅ Successfully Decrypted!</div>
                 <p><strong>Your Private Key:</strong></p>
                 <div class="result-value" id="privateKey"></div>
-                <button class="copy-btn" onclick="copyPrivateKey()">📋 Copy Private Key</button>
+                <button class="copy-btn" onclick="copyPrivateKey(this)">📋 Copy Private Key</button>
                 
                 <div style="margin-top: 20px;">
                     <p><strong>⚠️ IMPORTANT:</strong></p>
@@ -245,96 +245,74 @@
         </div>
     </div>
     
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <!-- Local, pinned, integrity-checked libraries: works offline, no CDN -->
+    <script src="lib/crypto-js-4.2.0.js" integrity="sha384-57VRFGvLpSky5EqUImBJSOkJI+6xYMONZqn8Zh70E+1DyMPpN1vQkaJaN4YqRmln"></script>
+    <script src="lib/ethers-5.7.2.umd.min.js" integrity="sha384-Htz1SE4Sl5aitpvFgr2j0sfsGUIuSXI6t8hEyrlQ93zflEF3a29bH2AvkUROUw7J"></script>
+    <script src="lib/card-format.js" integrity="sha384-Hla0ujE4G0BRddOxhzepZiGzBbbpM2/20c49/ol8zNKWXnN0hXbWwNy+afNiZ+43"></script>
     <script>
+        // Reads BOTH card formats: v2 (current) and v1 (old cards).
         function decryptKey() {
-            // Hide previous results
-            document.getElementById('successResult').classList.remove('show');
             document.getElementById('errorResult').classList.remove('show');
-            
-            // Get inputs
-            const encryptedKey = document.getElementById('encryptedKey').value.trim();
-            const pin = document.getElementById('pin').value.trim();
-            const cardSerial = document.getElementById('cardSerial').value.trim();
-            
-            // Validation
-            if (!encryptedKey) {
-                showError('Please enter the encrypted private key');
+            document.getElementById('successResult').classList.remove('show');
+            var encryptedKey = document.getElementById('encryptedKey').value.trim();
+            var pin = document.getElementById('pin').value.trim();
+            var cardSerial = document.getElementById('cardSerial').value.trim();
+
+            if (!window.VWCard || !window.CryptoJS || !window.ethers) {
+                showError('The crypto libraries did not load. Keep the "lib" folder next to this page.');
                 return;
             }
-            
-            if (!pin || pin.length < 4) {
-                showError('Please enter your PIN (at least 4 digits)');
-                return;
+            if (!encryptedKey) { showError('Please enter the encrypted private key'); return; }
+            if (!/^\d{4,6}$/.test(pin)) { showError('Please enter your PIN (4 to 6 digits)'); return; }
+            if (!cardSerial) { showError('Please enter your card serial number (e.g. VLG-001)'); return; }
+
+            // Accept the whole NFC JSON pasted in the first box as well
+            if (encryptedKey.charAt(0) === '{') {
+                try {
+                    var card = JSON.parse(encryptedKey);
+                    encryptedKey = card.ekey || card.encPrivKey || '';
+                } catch (e) { showError('That looks like card JSON but could not be read'); return; }
             }
-            
-            if (!cardSerial) {
-                showError('Please enter your card serial number');
-                return;
-            }
-            
-            try {
-                // Create passphrase in same format as generator
-                // Format: VLG-001-PIN1234-SECURE
-                const passphrase = `${cardSerial}-PIN${pin}-SECURE`;
-                
-                console.log('Attempting decryption with passphrase format:', passphrase.replace(pin, '****'));
-                
-                // Decrypt
-                const decrypted = CryptoJS.AES.decrypt(encryptedKey, passphrase);
-                let privateKey = decrypted.toString(CryptoJS.enc.Utf8);
-                
-                // Ensure 0x prefix
-                if (!privateKey.startsWith('0x')) {
-                    privateKey = '0x' + privateKey;
+
+            setTimeout(function () {
+                try {
+                    var privateKey = VWCard.decrypt(encryptedKey, pin, cardSerial);
+                    var address = new ethers.Wallet(privateKey).address;
+                    document.getElementById('privateKey').textContent = privateKey;
+                    var info = document.getElementById('recoveredInfo');
+                    if (!info) {
+                        info = document.createElement('p');
+                        info.id = 'recoveredInfo';
+                        info.style.marginTop = '10px';
+                        document.getElementById('privateKey').parentNode.appendChild(info);
+                    }
+                    info.textContent = 'Card format: ' + VWCard.formatOf(encryptedKey) + '. Address: ' + address +
+                        '. Check this matches the address on your card before moving funds.';
+                    document.getElementById('successResult').classList.add('show');
+                } catch (error) {
+                    showError('Could not decrypt the private key. Please check your PIN and card serial number.');
                 }
-                
-                // Validate private key
-                if (!privateKey || privateKey.length < 60) {
-                    throw new Error('Invalid decryption result');
-                }
-                
-                // Check if it looks like a valid hex string
-                if (!/^0x[0-9a-fA-F]{64}$/.test(privateKey)) {
-                    throw new Error('Decrypted value is not a valid private key');
-                }
-                
-                // Success!
-                document.getElementById('privateKey').textContent = privateKey;
-                document.getElementById('successResult').classList.add('show');
-                
-                console.log('✅ Decryption successful');
-                
-            } catch (error) {
-                console.error('Decryption error:', error);
-                showError('Could not decrypt the private key. Please check your PIN and card serial number.');
-            }
+            }, 50);
         }
-        
+
         function showError(message) {
             document.getElementById('errorMessage').textContent = message;
             document.getElementById('errorResult').classList.add('show');
         }
-        
-        function copyPrivateKey() {
-            const privateKey = document.getElementById('privateKey').textContent;
-            navigator.clipboard.writeText(privateKey).then(() => {
-                const btn = event.target;
-                const originalText = btn.textContent;
-                btn.textContent = '✅ Copied!';
-                setTimeout(() => {
-                    btn.textContent = originalText;
-                }, 2000);
-            }).catch(err => {
+
+        function copyPrivateKey(btn) {
+            var privateKey = document.getElementById('privateKey').textContent;
+            navigator.clipboard.writeText(privateKey).then(function () {
+                var originalText = btn.textContent;
+                btn.textContent = '\u2705 Copied!';
+                setTimeout(function () { btn.textContent = originalText; }, 2000);
+            }, function () {
                 alert('Failed to copy. Please select and copy manually.');
             });
         }
-        
-        // Allow Enter key to decrypt
-        document.addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-                decryptKey();
-            }
+
+        document.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') decryptKey();
         });
     </script>
 </body>

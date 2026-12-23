@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Village Wallet Generator v2.5.0</title>
+    <title>Village Wallet Card Generator v2.5.1</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -209,11 +209,11 @@
         <div class="header">
             <h1>&#x1F3D8;&#xFE0F; Village Wallet Generator</h1>
             <p>Generate secure crypto wallets for NFC cards</p>
-            <div class="version-badge">v2.5.0 &#x2022; PBKDF2-SHA256 &#x2022; AES-256-CBC</div>
+            <div class="version-badge">v2.5.1 &#x2022; Card format v2 &#x2022; PBKDF2-SHA256 + AES-256 &#x2022; works offline</div>
         </div>
         
         <div class="warning">
-            <strong>&#x26A0;&#xFE0F; SECURITY:</strong> Disconnect from internet before generating. This tool runs 100% offline in your browser. Never share your PIN or private key.
+            <strong>&#x26A0;&#xFE0F; SECURITY:</strong> Best practice: save this page and its <code>lib</code> folder, disconnect from the internet, then generate. Nothing here is ever sent anywhere. <br><br><strong>Know the limits:</strong> the PIN slows down casual misuse, but anyone who copies the card data with an NFC phone can guess a 4&#8211;6 digit PIN on a computer. Treat the card like cash: only keep small amounts on it, and keep the private key backup somewhere safe.
         </div>
         
         <div class="content">
@@ -222,14 +222,14 @@
                 
                 <div class="input-group">
                     <label for="cardNumber">Card Number (e.g., 001, 002, 003):</label>
-                    <input type="text" id="cardNumber" placeholder="001" value="001">
+                    <input type="text" id="cardNumber" placeholder="001" value="001" autocomplete="off">
                     <small>This creates serial: VLG-001. Use unique numbers for each card.</small>
                 </div>
                 
                 <div class="input-group">
                     <label for="userPin">User's PIN (4-6 digits):</label>
-                    <input type="text" id="userPin" placeholder="123456" maxlength="6" oninput="updatePinStrength()">
-                    <small>User will enter this PIN in the app to spend funds. <strong>6 digits strongly recommended.</strong></small>
+                    <input type="password" id="userPin" placeholder="6 digits" maxlength="6" inputmode="numeric" autocomplete="off" oninput="updatePinStrength()">
+                    <small>The card holder types this PIN in the app to pay. Use 6 digits, and never a birthday or 123456.</small>
                     <div class="pin-strength" id="pinStrength"></div>
                 </div>
                 
@@ -238,11 +238,12 @@
                     <input type="text" id="ensName" placeholder="user.village.eth">
                 </div>
                 
-                <button class="btn" onclick="generateWallet()">&#x1F3B2; Generate Wallet (v2 Encryption)</button>
+                <button class="btn" id="generateBtn" onclick="generateWallet()">&#x1F3B2; Generate Card (format v2)</button>
+                <div id="libError" class="pin-strength pin-weak" style="display:none"></div>
             </div>
             
             <div class="result-box" id="results">
-                <h2 style="color: #667eea; margin-bottom: 20px;">&#x2705; Wallet Generated! <span class="encryption-badge">v2 PBKDF2</span></h2>
+                <h2 style="color: #667eea; margin-bottom: 20px;">&#x2705; Card Generated! <span class="encryption-badge">format v2 &#x2022; self-test passed</span></h2>
                 
                 <div class="result-item">
                     <div class="result-label">Card Serial Number:</div>
@@ -252,7 +253,7 @@
                 <div class="result-item">
                     <div class="result-label">Public Address (Safe to share):</div>
                     <div class="result-value" id="publicAddress"></div>
-                    <button class="copy-btn" onclick="copyText('publicAddress')">&#x1F4CB; Copy</button>
+                    <button class="copy-btn" onclick="copyText('publicAddress', this)">&#x1F4CB; Copy</button>
                 </div>
                 
                 <div class="critical-warning">
@@ -271,7 +272,7 @@
                             <span>&#x1F512; Click to reveal (auto-hides in 30s)</span>
                         </div>
                     </div>
-                    <button class="copy-btn" onclick="copyText('privateKey')">&#x1F4CB; Copy Private Key</button>
+                    <button class="copy-btn" onclick="copyText('privateKey', this)">&#x1F4CB; Copy Private Key</button>
                     <p style="color: #721c24; font-weight: bold; margin-top: 15px; font-size: 14px;">
                         &#x26A0;&#xFE0F; NEVER SHARE THIS WITH ANYONE! Write it down and store it safely offline.
                     </p>
@@ -290,16 +291,16 @@
                 </div>
                 
                 <div class="result-item">
-                    <div class="result-label">Encrypted Private Key (Goes on card): <span class="encryption-badge">PBKDF2 150k iterations</span></div>
+                    <div class="result-label">Encrypted Private Key (goes on card): <span class="encryption-badge">v2</span></div>
                     <div class="result-value" id="encryptedKey"></div>
-                    <button class="copy-btn" onclick="copyText('encryptedKey')">&#x1F4CB; Copy</button>
-                    <small>This encrypted version is safe to write on the card. Uses PBKDF2-SHA256 with 150,000 iterations.</small>
+                    <button class="copy-btn" onclick="copyText('encryptedKey', this)">&#x1F4CB; Copy</button>
+                    <small>This is what gets written to the card, protected by the PIN. Card format v2 (PBKDF2-SHA256, 150,000 iterations).</small>
                 </div>
                 
                 <div class="result-item">
                     <div class="result-label">&#x1F3AF; NFC Card JSON (Copy this to NFC Tools):</div>
                     <div class="json-output" id="nfcJson"></div>
-                    <button class="copy-btn" onclick="copyText('nfcJson')">&#x1F4CB; Copy JSON</button>
+                    <button class="copy-btn" onclick="copyText('nfcJson', this)">&#x1F4CB; Copy JSON</button>
                 </div>
                 
                 <div class="warning" style="margin-top: 20px;">
@@ -319,255 +320,159 @@
         </div>
     </div>
     
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+    <!-- Libraries are stored next to this page (no CDN), pinned to exact versions and
+         checked with integrity hashes, so the page works offline and can't be swapped. -->
+    <script src="lib/crypto-js-4.2.0.js" integrity="sha384-57VRFGvLpSky5EqUImBJSOkJI+6xYMONZqn8Zh70E+1DyMPpN1vQkaJaN4YqRmln"></script>
+    <script src="lib/ethers-5.7.2.umd.min.js" integrity="sha384-Htz1SE4Sl5aitpvFgr2j0sfsGUIuSXI6t8hEyrlQ93zflEF3a29bH2AvkUROUw7J"></script>
+    <script src="lib/card-format.js" integrity="sha384-Hla0ujE4G0BRddOxhzepZiGzBbbpM2/20c49/ol8zNKWXnN0hXbWwNy+afNiZ+43"></script>
     <script>
         // ============================================
-        // PIN STRENGTH INDICATOR
+        // LIBRARY CHECK
         // ============================================
-        function updatePinStrength() {
-            const pin = document.getElementById('userPin').value;
-            const indicator = document.getElementById('pinStrength');
-            
-            if (!pin || pin.length < 4) {
-                indicator.style.display = 'none';
-                return;
+        window.addEventListener('load', function () {
+            if (!window.CryptoJS || !window.ethers || !window.VWCard || !window.crypto || !window.crypto.getRandomValues) {
+                var el = document.getElementById('libError');
+                el.style.display = 'block';
+                el.textContent = '\u26A0\uFE0F The crypto libraries did not load. Keep the "lib" folder next to this page. Do not generate cards.';
+                document.getElementById('generateBtn').disabled = true;
             }
-            
+        });
+
+        // ============================================
+        // PIN CHECK
+        // ============================================
+        var WEAK_PINS = ['123456','654321','111111','000000','121212','112233','123123','1234','0000','1111','12345'];
+        function updatePinStrength() {
+            var pin = document.getElementById('userPin').value;
+            var indicator = document.getElementById('pinStrength');
+            if (!pin || pin.length < 4) { indicator.style.display = 'none'; return; }
             indicator.style.display = 'block';
             indicator.className = 'pin-strength';
-            
-            if (pin.length === 4) {
+            if (!/^\d+$/.test(pin)) {
                 indicator.classList.add('pin-weak');
-                indicator.textContent = '\u26A0\uFE0F 4-digit PIN: Basic security (10,000 combinations). 6 digits strongly recommended.';
-            } else if (pin.length === 5) {
+                indicator.textContent = '\u26A0\uFE0F Digits only.';
+            } else if (WEAK_PINS.indexOf(pin) !== -1 || /^(\d)\1+$/.test(pin)) {
+                indicator.classList.add('pin-weak');
+                indicator.textContent = '\u26A0\uFE0F This PIN is one of the first an attacker would try.';
+            } else if (pin.length < 6) {
                 indicator.classList.add('pin-ok');
-                indicator.textContent = '\u26A0\uFE0F 5-digit PIN: Moderate security (100,000 combinations). 6 digits recommended.';
-            } else if (pin.length === 6) {
-                indicator.classList.add('pin-strong');
-                indicator.textContent = '\u2705 6-digit PIN: Strong security (1,000,000 combinations). Recommended!';
-            }
-        }
-        
-        // ============================================
-        // PRIVATE KEY VISIBILITY TOGGLE
-        // ============================================
-        let keyRevealTimeout = null;
-        
-        function toggleKeyVisibility() {
-            const keyEl = document.getElementById('privateKey');
-            const overlay = document.getElementById('keyOverlay');
-            
-            if (!keyEl.classList.contains('key-blur')) {
-                // Hide it
-                keyEl.classList.add('key-blur');
-                keyEl.style.userSelect = 'none';
-                overlay.style.display = 'flex';
-                overlay.innerHTML = '<span>\uD83D\uDD12 Click to reveal (auto-hides in 30s)</span>';
-                if (keyRevealTimeout) clearTimeout(keyRevealTimeout);
+                indicator.textContent = '\u26A0\uFE0F ' + pin.length + '-digit PIN. Use 6 digits.';
             } else {
-                // Reveal it
-                keyEl.classList.remove('key-blur');
-                keyEl.style.userSelect = 'text';
-                overlay.style.display = 'none';
-                // Auto-hide after 30 seconds
-                keyRevealTimeout = setTimeout(function() {
-                    keyEl.classList.add('key-blur');
-                    keyEl.style.userSelect = 'none';
-                    overlay.style.display = 'flex';
-                    overlay.innerHTML = '<span>\uD83D\uDD12 Click to reveal (auto-hides in 30s)</span>';
-                }, 30000);
+                indicator.classList.add('pin-strong');
+                indicator.textContent = '\u2705 6-digit PIN. Still: keep only small amounts on the card.';
             }
         }
-        
+
         // ============================================
-        // WALLET GENERATION (V2 PBKDF2 ENCRYPTION)
+        // PRIVATE KEY VISIBILITY
+        // ============================================
+        var keyRevealTimeout = null;
+        function hideKey() {
+            var keyEl = document.getElementById('privateKey');
+            var overlay = document.getElementById('keyOverlay');
+            keyEl.classList.add('key-blur');
+            keyEl.style.userSelect = 'none';
+            overlay.style.display = 'flex';
+            overlay.innerHTML = '<span>\uD83D\uDD12 Click to reveal (auto-hides in 30s)</span>';
+            if (keyRevealTimeout) clearTimeout(keyRevealTimeout);
+        }
+        function toggleKeyVisibility() {
+            var keyEl = document.getElementById('privateKey');
+            if (!keyEl.classList.contains('key-blur')) { hideKey(); return; }
+            keyEl.classList.remove('key-blur');
+            keyEl.style.userSelect = 'text';
+            document.getElementById('keyOverlay').style.display = 'none';
+            keyRevealTimeout = setTimeout(hideKey, 30000);
+        }
+
+        // ============================================
+        // CARD GENERATION (format v2 only)
         // ============================================
         function generateWallet() {
-            const cardNumber = document.getElementById('cardNumber').value.trim();
-            const userPin = document.getElementById('userPin').value.trim();
-            const ensName = document.getElementById('ensName').value.trim();
-            
-            // Validation
-            if (!cardNumber) {
-                alert('Please enter a card number (e.g., 001)');
-                return;
-            }
-            
-            if (!userPin || userPin.length < 4) {
-                alert('PIN must be at least 4 digits');
-                return;
-            }
-            
-            if (!/^\d+$/.test(userPin)) {
-                alert('PIN must contain only numbers');
-                return;
-            }
-            
-            // Recommend 6-digit PIN
-            if (userPin.length < 6) {
-                if (!confirm(
-                    '\u26A0\uFE0F PIN Security Warning\n\n' +
-                    'A ' + userPin.length + '-digit PIN has ' + Math.pow(10, userPin.length).toLocaleString() + ' possible combinations.\n' +
-                    'A 6-digit PIN has 1,000,000 combinations and is strongly recommended.\n\n' +
-                    'Continue with ' + userPin.length + '-digit PIN anyway?'
-                )) {
+            var cardNumber = document.getElementById('cardNumber').value.trim();
+            var userPin = document.getElementById('userPin').value.trim();
+            var ensName = document.getElementById('ensName').value.trim();
+
+            if (!/^[A-Za-z0-9]{1,20}$/.test(cardNumber)) { alert('Card number: letters and numbers only (e.g. 001)'); return; }
+            if (!/^\d{4,6}$/.test(userPin)) { alert('PIN must be 4 to 6 digits'); return; }
+            if (ensName && !/^[^\s]+\.eth$/.test(ensName)) { alert('ENS name must end in .eth (or leave it empty)'); return; }
+            if (userPin.length < 6 || WEAK_PINS.indexOf(userPin) !== -1 || /^(\d)\1+$/.test(userPin)) {
+                if (!confirm('\u26A0\uFE0F This PIN is weak. A 6-digit, non-obvious PIN is strongly recommended.\n\nContinue anyway?')) {
                     document.getElementById('userPin').focus();
                     return;
                 }
             }
-            
-            try {
-                // Generate card serial in VLG-XXX format
-                const serialNumber = 'VLG-' + cardNumber;
-                
-                // Generate random private key (32 bytes)
-                const privateKeyBytes = new Uint8Array(32);
-                crypto.getRandomValues(privateKeyBytes);
-                const privateKeyHex = Array.from(privateKeyBytes)
-                    .map(function(b) { return b.toString(16).padStart(2, '0'); })
-                    .join('');
-                
-                // Use ethers.js to properly derive the Ethereum address
-                const privateKeyWith0x = '0x' + privateKeyHex;
-                const wallet = new ethers.Wallet(privateKeyWith0x);
-                const publicAddress = wallet.address;
-                
-                // Create passphrase in EXACT format app expects
-                const passphrase = serialNumber + '-PIN' + userPin + '-SECURE';
-                
-                // ============================================
-                // V2 ENCRYPTION: PBKDF2-SHA256 + AES-256-CBC
-                // 150,000 iterations for brute-force resistance
-                // ============================================
-                var PBKDF2_ITERATIONS = 150000;
-                var salt = CryptoJS.lib.WordArray.random(16);  // 128-bit salt
-                var iv = CryptoJS.lib.WordArray.random(16);    // 128-bit IV
-                
-                var key = CryptoJS.PBKDF2(passphrase, salt, {
-                    keySize: 256 / 32,
-                    iterations: PBKDF2_ITERATIONS,
-                    hasher: CryptoJS.algo.SHA256
-                });
-                
-                var encrypted = CryptoJS.AES.encrypt(privateKeyWith0x, key, {
-                    iv: iv,
-                    mode: CryptoJS.mode.CBC,
-                    padding: CryptoJS.pad.Pkcs7
-                });
-                
-                // v2 format: "v2:" + base64(salt) + ":" + base64(iv) + ":" + base64(ciphertext)
-                var encryptedKey = 'v2:' + 
-                    salt.toString(CryptoJS.enc.Base64) + ':' + 
-                    iv.toString(CryptoJS.enc.Base64) + ':' + 
-                    encrypted.ciphertext.toString(CryptoJS.enc.Base64);
-                
-                // Create NFC JSON - note v2.0 format version
-                var nfcData = {
-                    v: "2.0",
-                    net: "ethereum",
-                    addr: publicAddress,
-                    ens: ensName || null,
-                    ekey: encryptedKey,
-                    date: new Date().toISOString().split('T')[0],
-                    serial: serialNumber
-                };
-                
-                // Display results
-                document.getElementById('serialNumber').textContent = serialNumber;
-                document.getElementById('publicAddress').textContent = publicAddress;
-                document.getElementById('privateKey').textContent = privateKeyWith0x;
-                document.getElementById('encryptedKey').textContent = encryptedKey;
-                document.getElementById('nfcJson').textContent = JSON.stringify(nfcData, null, 2);
-                
-                // Reset private key visibility (hidden by default)
-                var pkEl = document.getElementById('privateKey');
-                pkEl.classList.add('key-blur');
-                pkEl.style.userSelect = 'none';
-                document.getElementById('keyOverlay').style.display = 'flex';
-                document.getElementById('keyOverlay').innerHTML = '<span>\uD83D\uDD12 Click to reveal (auto-hides in 30s)</span>';
-                
-                // Show results
-                document.getElementById('results').classList.add('show');
-                
-                // Scroll to results
-                document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
-                
-                // SECURITY: Only log non-sensitive info
-                console.log('\u2705 Wallet generated (v2 PBKDF2-SHA256, ' + PBKDF2_ITERATIONS + ' iterations)');
-                console.log('Serial:', serialNumber);
-                console.log('Address:', publicAddress);
-                // SECURITY: Do NOT log private key or encrypted key
-                
-            } catch (error) {
-                alert('Error generating wallet: ' + error.message);
-                console.error('Generation error:', error.message);
-            }
+
+            var btn = document.getElementById('generateBtn');
+            btn.disabled = true;
+            btn.textContent = 'Generating and self-testing\u2026';
+            // let the button repaint before the (slow, deliberate) key stretching runs
+            setTimeout(function () {
+                try {
+                    var card = VWCard.makeCard({ serial: 'VLG-' + cardNumber, pin: userPin, ens: ensName || null });
+                    document.getElementById('serialNumber').textContent = card.serial;
+                    document.getElementById('publicAddress').textContent = card.address;
+                    document.getElementById('privateKey').textContent = card.privateKey;
+                    document.getElementById('encryptedKey').textContent = card.ekey;
+                    document.getElementById('nfcJson').textContent = JSON.stringify(card.nfc, null, 2);
+                    hideKey();
+                    document.getElementById('userPin').value = '';
+                    document.getElementById('pinStrength').style.display = 'none';
+                    document.getElementById('results').classList.add('show');
+                    document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+                } catch (error) {
+                    alert('Error generating card: ' + error.message);
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = '&#x1F3B2; Generate Card (format v2)';
+                }
+            }, 50);
         }
-        
+
         // ============================================
         // UTILITY FUNCTIONS
         // ============================================
-        function copyText(elementId) {
-            var text = document.getElementById(elementId).textContent;
-            navigator.clipboard.writeText(text).then(function() {
-                var btn = event.target;
-                var originalText = btn.textContent;
-                btn.textContent = '\u2705 Copied!';
-                setTimeout(function() {
-                    btn.textContent = originalText;
-                }, 2000);
-            }).catch(function(err) {
-                // Fallback for older browsers
-                var el = document.getElementById(elementId);
-                var range = document.createRange();
-                range.selectNodeContents(el);
-                var selection = window.getSelection();
-                selection.removeAllRanges();
-                selection.addRange(range);
-                try {
-                    document.execCommand('copy');
-                    var btn = event.target;
-                    var originalText = btn.textContent;
-                    btn.textContent = '\u2705 Copied!';
-                    setTimeout(function() { btn.textContent = originalText; }, 2000);
-                } catch (e) {
-                    alert('Failed to copy. Please select and copy manually.');
-                }
-                selection.removeAllRanges();
-            });
+        function flash(btn) {
+            var original = btn.textContent;
+            btn.textContent = '\u2705 Copied!';
+            setTimeout(function () { btn.textContent = original; }, 2000);
         }
-        
-        function resetForm() {
-            if (confirm('\u26A0\uFE0F Clear this wallet data? Make sure you saved your private key first!')) {
-                // Clear displayed data
-                document.getElementById('results').classList.remove('show');
-                document.getElementById('serialNumber').textContent = '';
-                document.getElementById('publicAddress').textContent = '';
-                document.getElementById('privateKey').textContent = '';
-                document.getElementById('encryptedKey').textContent = '';
-                document.getElementById('nfcJson').textContent = '';
-                
-                // Clear inputs
-                document.getElementById('cardNumber').value = '';
-                document.getElementById('userPin').value = '';
-                document.getElementById('ensName').value = '';
-                
-                // Reset PIN strength indicator
-                document.getElementById('pinStrength').style.display = 'none';
-                
-                // Clear any reveal timeout
-                if (keyRevealTimeout) clearTimeout(keyRevealTimeout);
-                
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+        function copyText(elementId, btn) {
+            var text = document.getElementById(elementId).textContent;
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(function () { flash(btn); }, function () { fallbackCopy(elementId, btn); });
+            } else {
+                fallbackCopy(elementId, btn);
             }
         }
-        
-        // Warn before leaving if wallet is generated
-        window.addEventListener('beforeunload', function(e) {
+        function fallbackCopy(elementId, btn) {
+            var range = document.createRange();
+            range.selectNodeContents(document.getElementById(elementId));
+            var selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            try { document.execCommand('copy'); flash(btn); } catch (e) { alert('Please select and copy manually.'); }
+            selection.removeAllRanges();
+        }
+
+        function resetForm() {
+            if (!confirm('\u26A0\uFE0F Clear this card? Make sure you saved the private key first!')) return;
+            document.getElementById('results').classList.remove('show');
+            ['serialNumber','publicAddress','privateKey','encryptedKey','nfcJson'].forEach(function (id) {
+                document.getElementById(id).textContent = '';
+            });
+            document.getElementById('cardNumber').value = '';
+            document.getElementById('userPin').value = '';
+            document.getElementById('ensName').value = '';
+            document.getElementById('pinStrength').style.display = 'none';
+            if (keyRevealTimeout) clearTimeout(keyRevealTimeout);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        window.addEventListener('beforeunload', function (e) {
             if (document.getElementById('results').classList.contains('show')) {
                 e.preventDefault();
-                e.returnValue = 'You have unsaved wallet data. Make sure you saved your private key!';
+                e.returnValue = 'You have unsaved card data. Make sure you saved the private key!';
                 return e.returnValue;
             }
         });
