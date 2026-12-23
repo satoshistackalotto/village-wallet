@@ -342,7 +342,7 @@
         <div class="hero-content">
             <div class="logo">🏘️</div>
             <h1>Village Wallet</h1>
-            <p class="tagline">Tap-to-pay crypto cards. Open source. No servers.</p>
+            <p class="tagline">Tap-to-pay crypto cards. Open source. You hold the keys.</p>
             
             <div class="cta-buttons">
                 <a href="#download" class="btn btn-primary">
@@ -357,7 +357,7 @@
             </div>
             
             <div class="opensource-badge">
-                ✨ 100% Open Source • MIT License
+                ✨ Open Source • MIT License • Not professionally audited
             </div>
         </div>
     </section>
@@ -370,38 +370,56 @@
                 <div class="feature-card">
                     <div class="feature-icon">🔒</div>
                     <h3>Your Keys, Your Crypto</h3>
-                    <p>Non-custodial. PIN-protected. Encrypted private keys. Nobody can access your funds but you.</p>
+                    <p>Non-custodial. The private key on the card is encrypted with your PIN. We never hold your keys or your funds.</p>
                 </div>
                 
                 <div class="feature-card">
                     <div class="feature-icon">📱</div>
                     <h3>Tap to Pay</h3>
-                    <p>Just tap your NFC card on a phone. Enter your PIN. Payment sent. No apps, no QR codes, no hassle.</p>
+                    <p>The merchant opens the Village Wallet app and sets the amount. You tap your card and enter your PIN. Payment sent.</p>
                 </div>
                 
                 <div class="feature-card">
                     <div class="feature-icon">🌐</div>
                     <h3>Multi-Network</h3>
-                    <p>Works on Ethereum, Polygon, and Arbitrum. One card, three networks, endless possibilities.</p>
+                    <p>Works on Ethereum, Polygon and Arbitrum. One card address, three networks.</p>
                 </div>
                 
                 <div class="feature-card">
                     <div class="feature-icon">🦊</div>
                     <h3>MetaMask Ready</h3>
-                    <p>Import your wallet to MetaMask or any Ethereum wallet anytime. Full control, full compatibility.</p>
+                    <p>Use the decrypt tool with your backup key and PIN to move your wallet into MetaMask or any Ethereum wallet.</p>
                 </div>
                 
                 <div class="feature-card">
                     <div class="feature-icon">💻</div>
                     <h3>Open Source</h3>
-                    <p>Audit the code. Fork the project. Build your own. All code is public on GitHub under MIT license.</p>
+                    <p>Read the code, fork it, build your own. All code is public on GitHub under the MIT licence. It has not had a professional security audit.</p>
                 </div>
                 
                 <div class="feature-card">
                     <div class="feature-icon">🎁</div>
                     <h3>Perfect for Gifting</h3>
-                    <p>Give crypto in a physical form. Great for onboarding friends and family to the crypto world.</p>
+                    <p>Give crypto in a physical form. Best for small amounts, like cash in a wallet.</p>
                 </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Security, honestly -->
+    <section class="features" id="security">
+        <div class="container" style="max-width:820px">
+            <h2 class="section-title">Security, honestly</h2>
+            <div style="background:#fff8e1;border-left:4px solid #f5a623;border-radius:10px;padding:24px 28px;color:#333;line-height:1.7;text-align:left">
+                <p><strong>Treat a Village Wallet card like cash, not like a bank card.</strong> Keep small amounts on it.</p>
+                <ul style="margin:12px 0 12px 20px">
+                    <li><strong>The PIN is the only lock.</strong> Anyone who can read your card can copy its encrypted data and try PINs on a computer. Even a 6-digit PIN can be found in minutes with ordinary gaming hardware.</li>
+                    <li><strong>The merchant's phone sees your key.</strong> When you pay, the merchant's phone decrypts your key to sign the payment. Only pay at phones you trust, running the official app.</li>
+                    <li><strong>If you lose your card, move your funds straight away</strong> using your backup key and the decrypt tool. Don't assume the PIN will hold.</li>
+                    <li><strong>The app uses a small proxy server</strong> to look up gas prices and transaction history. It never sees your PIN or keys, but it does see which addresses are looked up.</li>
+                    <li><strong>No professional audit.</strong> The code is open for anyone to check, but nobody has been paid to audit it.</li>
+                </ul>
+                <p>A stronger card format that uses the NFC chip's own password and locks after 5 wrong tries is being built and tested. See the <a href="https://github.com/satoshistackalotto/village-wallet">GitHub project</a> for progress.</p>
             </div>
         </div>
     </section>
@@ -414,7 +432,7 @@
                 <div class="step">
                     <div class="step-number">1</div>
                     <h3>Generate Wallet</h3>
-                    <p>Use our offline generator to create a secure wallet with your PIN</p>
+                    <p>Use the generator (it works offline) to create a wallet protected by a 6-digit PIN</p>
                 </div>
                 
                 <div class="step">
@@ -432,7 +450,7 @@
                 <div class="step">
                     <div class="step-number">4</div>
                     <h3>Tap & Pay</h3>
-                    <p>Tap card on phone, enter PIN, and authorize payments instantly</p>
+                    <p>Tap the card on the merchant's phone and enter your PIN to approve the payment</p>
                 </div>
             </div>
         </div>
@@ -458,8 +476,8 @@
                 <ul>
                     <li>Mobile app (Android)</li>
                     <li>Offline wallet generator</li>
-                    <li>Complete documentation</li>
-                    <li>Community support</li>
+                    <li>Documentation on GitHub</li>
+                    <li>Help via GitHub issues</li>
                 </ul>
                 
                 <p style="margin-top: 20px; font-size: 14px; opacity: 0.8;">
@@ -485,7 +503,7 @@
                     <li><a href="generator.html">Card Generator</a></li>
                     <li><a href="decrypt.html">Decrypt Tool</a></li>
                     <li><a href="FAQ.html">FAQ</a></li>
-                    <li><a href="../docs/">Documentation</a></li>
+                    <li><a href="https://github.com/satoshistackalotto/village-wallet/tree/main/docs">Documentation</a></li>
                 </ul>
             </div>
             
@@ -493,24 +511,21 @@
                 <h4>Community</h4>
                 <ul>
                     <li><a href="https://github.com/satoshistackalotto/village-wallet">GitHub</a></li>
-                    <li><a href="">Discord</a></li>
-                    <li><a href="e">Twitter</a></li>
-                    <li><a href="mailto:hello@village-wallet.com">Email</a></li>
+                    <li><a href="https://github.com/satoshistackalotto/village-wallet/issues">Issues &amp; questions</a></li>
+                    <li><a href="https://github.com/satoshistackalotto/village-wallet/security/advisories/new">Report a security problem</a></li>
                 </ul>
             </div>
             
             <div class="footer-section">
                 <h4>Support the Project</h4>
                 <ul>
-                    <li><a href="https://github.com/sponsors/satoshistackalotto">GitHub Sponsors</a></li>
-                    <li><a href="#contribute">Contribute Code</a></li>
-                    <li><a href="#donate">Donate Crypto</a></li>
+                    <li><a href="https://github.com/satoshistackalotto/village-wallet">Contribute code</a></li>
                 </ul>
             </div>
         </div>
         
         <div class="footer-bottom">
-            <p>© 2025 Village Wallet • Open Source • MIT License</p>
+            <p>© 2026 Village Wallet • Open Source • MIT License</p>
             <p style="margin-top: 10px;">
                 Non-custodial • You control your keys • Not financial advice
             </p>
