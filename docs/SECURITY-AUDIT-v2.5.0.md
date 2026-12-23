@@ -1,3 +1,5 @@
+> ⚠️ **Correction (December 2026): this was not a professional security audit.** It is an AI-assisted code review written during development. Its result line ("0 critical issues remain") was wrong: card data can be copied by any NFC phone and the PIN then guessed on a computer in seconds to minutes. See the [README security model](https://github.com/satoshistackalotto/village-wallet#-security-model). A fix (card format v3, using the NFC chip's own password and a 5-try lock) is in progress.
+
 # 🔒 Village Wallet v2.5.0 — Security Upgrade
 
 ## Audit Report & Changelog
@@ -228,4 +230,4 @@ Village Wallet is experimental software provided "as is" under the MIT license. 
 
 **Village Wallet** — Open source NFC crypto cards for everyone.
 
-[GitHub](https://github.com/satoshistackalotto/village-wallet) • [Website](https://village-wallet.com) • [Discord](https://discord.gg/ew3y3N6hmm) • [Twitter](https://x.com/stack_lotto)
+[GitHub](https://github.com/satoshistackalotto/village-wallet) • [Website](https://satoshistackalotto.github.io/village-wallet/website/index.html) • [Discord](https://discord.gg/ew3y3N6hmm) • [Twitter](https://x.com/stack_lotto)

@@ -138,8 +138,8 @@ Want to add a network? See [Contributing](#-contributing)
 - ⚠️ Don't scratch off card back unless needed
 - ⚠️ Start with small amounts for testing
 
-### Security Audit
-We welcome security researchers to audit our code. Found a vulnerability? Please email: security@village-wallet.com
+### Reporting security problems
+We welcome security researchers to audit our code. Found a vulnerability? Please report it privately via [GitHub security advisories](https://github.com/satoshistackalotto/village-wallet/security/advisories/new).
 
 ---
 
@@ -174,8 +174,8 @@ Full spec: [NFC Format Specification](docs/NFC-FORMAT-SPEC.md)
 
 ## 📚 Documentation
 
-- [User Guide](https://village-wallet.com/docs) - How to use Village Wallet
-- [FAQ](https://village-wallet.com/faq) - Common questions
+- [User Guide](https://github.com/satoshistackalotto/village-wallet/tree/main/docs) - How to use Village Wallet
+- [FAQ](https://satoshistackalotto.github.io/village-wallet/website/FAQ.html) - Common questions
 - [Fork Guide](docs/FORK-GUIDE.md) - Customize for your needs
 - [NFC Spec](docs/NFC-FORMAT-SPEC.md) - Card format details
 - [API Docs](docs/API.md) - For developers
