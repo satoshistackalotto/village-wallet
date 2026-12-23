@@ -1,41 +1,45 @@
-# 🐘 Village Wallet v2.5.0
+# 🐘 Village Wallet v2.5.1
 
 **Open-source NFC crypto cards for Ethereum and beyond**
 
-> Tap-to-pay crypto wallet with NFC card support • 6 networks • 5 tokens • ENS names • Security audited
+> Tap-to-pay crypto wallet with NFC card support • 6 networks • 5 tokens • ENS names • Open source
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-2.5.0-blue.svg)](https://github.com/satoshistackalotto/village-wallet)
+[![Version](https://img.shields.io/badge/version-2.5.1-blue.svg)](https://github.com/satoshistackalotto/village-wallet)
 [![Downloads](https://img.shields.io/github/downloads/satoshistackalotto/village-wallet/total)](https://github.com/satoshistackalotto/village-wallet/releases)
-[![Security](https://img.shields.io/badge/security-audited-green.svg)](https://github.com/satoshistackalotto/village-wallet/blob/main/docs/SECURITY-AUDIT-v2.5.0.md)
-[![React Native](https://img.shields.io/badge/React%20Native-0.72+-61dafb.svg)](https://reactnative.dev/)
+[![Security](https://img.shields.io/badge/security-read%20the%20limits-orange.svg)](#-security-model)
+[![React Native](https://img.shields.io/badge/React%20Native-0.82-61dafb.svg)](https://reactnative.dev/)
 
 ---
 
 ## What is Village Wallet?
 
-Village Wallet turns any NFC card into a secure crypto wallet. Tap your card to pay with crypto just like contactless payment — with ETH, WBTC, USDT, USDC, DAI, and native tokens across 6 networks.
+Village Wallet turns an NFC card into a crypto wallet. Tap your card to pay with crypto just like contactless payment — with ETH, WBTC, USDT, USDC, DAI, and native tokens across 6 networks.
 
-No seed phrases. No accounts. No servers. Just a card, a PIN, and your crypto.
+No seed phrases. No accounts. Just a card, a PIN, and your crypto.
+
+> ⚠️ **Treat a Village Wallet card like cash.** Only keep amounts on it you'd be OK losing. Read [Security model](#-security-model) to see what the PIN does and doesn't protect.
 
 ---
 
-## ✨ What's New in v2.5.0
+## ✨ What's New in v2.5.1
 
-### 🔒 Security Upgrade (Audited by Claude Opus 4.6)
+> 🧪 **v2.5.1 is being tested and isn't on the Releases page yet.** Until it is, the newest download is an older build. The security limits described below apply to every version.
 
-This release addresses 12 security vulnerabilities identified in a comprehensive code audit. Full audit report: [`SECURITY-AUDIT-v2.5.0.md`](docs/SECURITY-AUDIT-v2.5.0.md)
+### 🔒 Security fixes
+- **Release APK signed with the project's own key** (earlier APKs were signed with a development key). One-time step: uninstall the old app, then install v2.5.1. Your funds are on your card, not in the app.
+- **App only trusts the phone's built-in certificates**, so a certificate installed on the phone can't be used to intercept the app's traffic (fake balances, gas prices or ENS answers).
+- **Payment refused if a card's key doesn't match the card's address** (damaged or tampered card).
+- **Card text read correctly**: ENS names with £, accents or emoji (e.g. 🇬🇧🇬🇧.eth) used to be garbled.
+- **Card generator makes v2 cards only**, and works fully offline: libraries are stored next to the page with integrity checks, no CDN.
+- **Recovery page reads v1 and v2 cards** (it couldn't read v2 before).
+- Payment confirmation screen now shows all its labels; missing translations fall back to English.
+- Card Generator link moved to GitHub Pages; transaction history uses the project's Cloudflare proxy.
 
-**Critical fixes:**
-- **PBKDF2 encryption** — 150,000 iterations of SHA-256 replaces the weak single-iteration EvpKDF. Brute-forcing a 6-digit PIN now takes 25-50+ hours instead of 2 minutes.
-- **API key removed from source** — Etherscan key moved to environment config. A Cloudflare Worker proxy is included for deployments where the key should never touch the client.
-- **Secure key handling** — Private keys are stored in zero-able `Uint8Array` buffers and cleared immediately after use in every code path.
-- **No wallet objects in React state** — Pending transactions store encrypted references, not live private keys. 2-minute auto-expiry.
-- **PIN rate limiting** — 5 failed attempts triggers a 5-minute lockout.
+### From v2.5.0
+PBKDF2 card encryption (v2 format), API key removed from source, nonce check against double-spend, EIP-55 checksum check, RPC chain ID check, production logging stripped. See [`SECURITY-AUDIT-v2.5.0.md`](docs/SECURITY-AUDIT-v2.5.0.md) and the corrections below.
 
-**Other fixes:** Nonce management prevents double-spend, EIP-55 checksum validation catches address typos, RPC chain ID verification prevents spoofing, production builds strip all sensitive logging.
-
-**Backward compatible** — v1 cards (old encryption) are auto-detected and still work. New cards from the updated generator use v2 encryption.
+> **Correction to earlier claims.** The v2.5.0 notes said a 6-digit PIN takes "25-50+ hours" to brute-force. That's wrong: card data can be copied by any NFC phone, and the card serial is on the card, so the PIN can be guessed on a computer in **seconds (4 digits) to minutes (6 digits)**. The in-app 5-attempt lockout doesn't stop this, because an attacker doesn't use the app. The `Uint8Array` key handler also does less than claimed: the key briefly exists in normal app memory too. A fix (card format v3, which uses the NFC chip's own password lock and attempt limit) is in progress.
 
 ### 🌐 New Features
 
@@ -70,7 +74,7 @@ This release addresses 12 security vulnerabilities identified in a comprehensive
 ## 📱 Download
 
 - **[Android APK](https://github.com/satoshistackalotto/village-wallet/releases/latest)** — Download and install directly
-- **[Card Generator](https://village-wallet.com/generator.html)** — Create wallets offline (v2 PBKDF2 encryption)
+- **[Card Generator](https://satoshistackalotto.github.io/village-wallet/website/generator.html)** — Create cards (v2 format). For offline use, download the `website` folder and open `generator.html`
 - **iOS** — Coming soon
 
 ---
@@ -119,18 +123,17 @@ Payment Flow
   6. 2-minute auto-expiry if not confirmed
 ```
 
-**What we guarantee:**
-- ✅ PBKDF2-SHA256 encryption with 150,000 iterations
-- ✅ PIN never stored or transmitted
-- ✅ Keys cleared from memory immediately after use
-- ✅ No servers, no tracking, no analytics
-- ✅ 100% open source — audit the code yourself
+**What the design does:**
+- ✅ Key is encrypted on the card (PBKDF2-SHA256, 150,000 iterations + AES-256)
+- ✅ The app doesn't store the PIN or key after a payment
+- ✅ No tracking or analytics. Transaction history goes through the project's Cloudflare proxy so Etherscan doesn't see your IP; balances and payments use public blockchain nodes directly
+- ✅ 100% open source — check the code yourself
 
-**What we don't control:**
-- ❌ Physical card security (keep it like a bank card)
-- ❌ Your PIN strength (use 6 digits)
-- ❌ Network gas fees
-- ❌ NFC hardware limitations (standard NDEF is readable by any phone)
+**Known limits (please read):**
+- ⚠️ **Card data can be copied** by any NFC phone held close to the card. With a copy, a 4–6 digit PIN can be guessed on a computer in seconds to minutes. **Keep only small amounts on a card.** (Fix in progress: card format v3.)
+- ⚠️ **The merchant's phone sees your PIN and key during a payment.** An honest Village Wallet app forgets them; a modified app could keep them. Only tap your card at merchants you trust.
+- ⚠️ Keep your private key backup safe — it's the only way to recover funds if a card is lost or damaged.
+- ❌ We don't control network gas fees.
 
 ---
 
@@ -139,7 +142,7 @@ Payment Flow
 ### For Users
 
 1. **Download the app** from [Releases](https://github.com/satoshistackalotto/village-wallet/releases/latest)
-2. **Generate a wallet** at [village-wallet.com/generator.html](https://village-wallet.com/generator.html) (runs offline)
+2. **Generate a card** with the [Card Generator](https://satoshistackalotto.github.io/village-wallet/website/generator.html) (best: download the `website` folder and run it offline). **Save the private key backup.**
 3. **Write to NFC card** using [NFC Tools](https://play.google.com/store/apps/details?id=com.wakdev.wdnfc) — paste the JSON output
 4. **Use your card** — tap to check balance (no PIN), tap + PIN to pay
 
@@ -150,8 +153,9 @@ git clone https://github.com/satoshistackalotto/village-wallet.git
 cd village-wallet
 npm install
 
-# Create .env with your Etherscan API key
-echo "ETHERSCAN_API_KEY=your_key_here" > .env
+# Release builds need your own signing key — see SIGNING-SETUP.md
+# Never put API keys in the app: they can be read from the APK.
+# Etherscan calls go through the Cloudflare Worker in proxy/ (key stored as a Worker secret).
 
 # Android
 cd android && ./gradlew assembleRelease
@@ -171,9 +175,14 @@ cd android && ./gradlew assembleRelease
 ```
 village-wallet/
 ├── src/
-│   └── app.tsx              # Main application (v2.5.0)
+│   └── (older versions, for reference)
+├── App.tsx                  # Main application (v2.5.1)
+├── index.js                 # Entry point (loads secure random source first)
+├── android/                 # Android build config (signing, network security)
 ├── website/
-│   └── generator.html       # Card generator (v2 PBKDF2)
+│   ├── generator.html       # Card generator (v2 format, offline)
+│   ├── decrypt.html         # Recovery page (reads v1 + v2 cards)
+│   └── lib/                 # Pinned crypto libraries + card-format.js
 ├── proxy/
 │   └── proxy-worker.js      # Cloudflare Worker API proxy
 ├── docs/
@@ -237,11 +246,12 @@ Cards store JSON on NFC NDEF text records:
 - NFC card integration with PIN
 - ENS name resolution
 - Transaction history with phishing filter
-- Security audit and PBKDF2 upgrade
-- Card generator (offline, v2 encryption)
+- PBKDF2 card encryption (v2) and v2.5.1 security fixes
+- Card generator (offline, v2 format)
 - API privacy proxy
 
 ### 🚧 In Progress
+- **Card format v3**: PIN protected by the NFC chip itself (password + attempt limit), cards written from inside the app
 - iOS app
 - Google Play Store listing
 - Video tutorials
@@ -282,10 +292,10 @@ Village Wallet is free and open source. Support development:
 
 ## 📞 Contact & Community
 
-- 🌐 **Website:** [village-wallet.com](https://village-wallet.com)
+- 🌐 **Website:** [satoshistackalotto.github.io/village-wallet](https://satoshistackalotto.github.io/village-wallet/website/)
 - 💬 **Discord:** [Join our Discord](https://discord.com/channels/1427941983544147980)
 - 🐦 **Twitter:** [@stack_lotto](https://x.com/stack_lotto)
-- 📧 **Email:** [support@village-wallet.com](mailto:support@village-wallet.com)
+- 🔐 **Security issues:** please use [GitHub private vulnerability reporting](https://github.com/satoshistackalotto/village-wallet/security/advisories/new)
 - 🐛 **Issues:** [GitHub Issues](https://github.com/satoshistackalotto/village-wallet/issues)
 - 💭 **Discussions:** [GitHub Discussions](https://github.com/satoshistackalotto/village-wallet/discussions)
 
@@ -313,6 +323,6 @@ This software is provided "as is" under the MIT license.
 
 **Made with ❤️ for the crypto community**
 
-[Download](https://github.com/satoshistackalotto/village-wallet/releases/latest) • [Website](https://village-wallet.com) • [Discord](https://discord.gg/ew3y3N6hmm) • [Twitter](https://x.com/stack_lotto) • [Donate](https://github.com/sponsors/satoshistackalotto)
+[Download](https://github.com/satoshistackalotto/village-wallet/releases/latest) • [Website](https://satoshistackalotto.github.io/village-wallet/website/) • [Discord](https://discord.gg/ew3y3N6hmm) • [Twitter](https://x.com/stack_lotto) • [Donate](https://github.com/sponsors/satoshistackalotto)
 
 **⭐ Star us on GitHub — it helps!**
