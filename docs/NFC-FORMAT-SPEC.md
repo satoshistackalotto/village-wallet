@@ -2,11 +2,11 @@
 
 Current version: **3.0** (app v3.0.0+). v3 cards are made **in the app** (Home → Make a card),
 because the app has to set the chip's own password and attempt limit. The website generator
-still makes v2 cards. The app reads v1, v2 and v3 cards.
+that made v2 cards was retired in v3.0. The app reads v1, v2 and v3 cards.
 
 | | v3 (current) | v2 | v1 (legacy) |
 |---|---|---|---|
-| Made by | the app | website generator | old generator |
+| Made by | the app | website generator (retired in v3.0) | old generator |
 | Who checks the PIN | the NFC chip: locks for good on the 5th wrong PIN | the phone only | the phone only |
 | Can a copied card be cracked offline? | No: the encrypted key can't be read without the card password | Yes, in seconds to minutes | Yes, in seconds |
 | PIN | exactly 6 digits | 4–6 digits | 4–6 digits |
@@ -138,7 +138,7 @@ ciphertext = AES-256-CBC(key, iv, PKCS7)( "0x" + 64 hex chars of the private key
 ekey       = "v2:" + base64(salt) + ":" + base64(iv) + ":" + base64(ciphertext)
 ```
 The reference implementation is `website/lib/card-format.js`. It is the same code the
-generator and the recovery page use, and it matches `decryptPrivateKey()` in `App.tsx`.
+recovery page uses (and the retired generator used), and it matches `decryptPrivateKey()` in `App.tsx`.
 
 ## Encryption (v1, legacy, read-only)
 `ekey` = `CryptoJS.AES.encrypt(privateKey, passphrase).toString()`, which uses OpenSSL

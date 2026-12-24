@@ -9,6 +9,12 @@ Please report privately via **GitHub → Security → Report a vulnerability**
 Please don't open a public issue for security problems.
 
 ## Known limits
-See the "Security model" section of the README. In short: card data can be copied by any
-NFC phone and the PIN guessed offline, and the merchant's phone sees the PIN and key during
-a payment. Keep only small amounts on a card. Card format v3 (in progress) addresses the first.
+Read [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md) for the full threat model. In short:
+
+- **v3 cards** (made in the app from v3.0): the chip guards the PIN and locks itself for good after
+  5 wrong PINs; the secret can't be copied without the PIN. Not protected: a dishonest merchant
+  app (the merchant's phone handles the key while signing), and someone recording a payment over
+  the air at close range (a recording can reveal a 6-digit PIN quickly). Pocket-money amounts only.
+- **Older v1/v2 cards**: any NFC phone can copy the encrypted key and the PIN can be guessed
+  offline. Move their money to a v3 card.
+- No professional audit yet.

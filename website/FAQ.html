@@ -117,18 +117,17 @@
         <div class="faq-item">
             <button class="faq-question">What is Village Wallet?</button>
             <div class="faq-answer">
-                <p>Village Wallet is an open-source Android app plus an NFC card that holds an Ethereum wallet. The card stores your public address and your private key, encrypted with a PIN that you choose. It works on Ethereum, Polygon and Arbitrum.</p>
-                <p>Think of it as <strong>digital cash in your pocket</strong>: handy for small amounts, not a safe for savings.</p>
+                <p>Village Wallet is an open-source Android app plus cheap NFC cards that each hold an Ethereum wallet. You pay by tapping the card on a phone running the app, like a contactless card. It works on Ethereum, Polygon, Arbitrum, Base, Optimism and BNB Chain, with USDT, USDC, DAI and WBTC.</p>
+                <p>Think of a card as <strong>pocket money</strong>: handy for small amounts, not a safe for savings.</p>
             </div>
         </div>
         <div class="faq-item">
             <button class="faq-question">How do I get started?</button>
             <div class="faq-answer">
                 <ol>
-                    <li><strong>Make a card</strong> with the free <a href="generator.html">card generator</a>. Choose a 6-digit PIN and write down the backup key it shows you.</li>
-                    <li><strong>Write the card data</strong> to an NTAG215 or NTAG216 NFC card with an app such as NFC Tools.</li>
-                    <li><strong>Install the app</strong> from the <a href="https://github.com/satoshistackalotto/village-wallet/releases/latest">GitHub releases page</a> (Android only).</li>
-                    <li><strong>Load funds</strong> by sending crypto to the card's address.</li>
+                    <li><strong>Install the app</strong> from the <a href="https://github.com/satoshistackalotto/village-wallet/releases/latest">GitHub releases page</a> (Android). Only install it from there.</li>
+                    <li><strong>Make a card in the app:</strong> Home → <strong>Make a card</strong>. Choose a 6-digit PIN, write the backup key on paper, then tap a blank NTAG215 or NTAG216 card twice. You don't need a website, NFC Tools or any other app.</li>
+                    <li><strong>Load funds</strong> by sending crypto to the card's address, then tap <strong>Check Balance</strong>.</li>
                 </ol>
             </div>
         </div>
@@ -136,10 +135,16 @@
             <button class="faq-question">What do I need?</button>
             <div class="faq-answer">
                 <ul>
-                    <li>An NTAG215 or NTAG216 NFC card or tag</li>
-                    <li>An Android phone with NFC (the merchant's phone needs the app; to pay, you only need the card and your PIN)</li>
-                    <li>Your PIN, and your backup key stored safely away from the card</li>
+                    <li>Blank NTAG215 or NTAG216 NFC cards or stickers (NTAG213 is too small)</li>
+                    <li>An Android phone with NFC to make cards and take payments (to pay, you only need your card and PIN)</li>
+                    <li>Paper for the backup key, kept away from the card</li>
                 </ul>
+            </div>
+        </div>
+        <div class="faq-item">
+            <button class="faq-question">What happened to the card generator?</button>
+            <div class="faq-answer">
+                <p>It was retired in v3.0. Cards are now made inside the app, because only the app can set up the card chip's own password and its 5-try lock. Cards made with the old generator (v1/v2) still work in the app, but they are easier to crack, so move their money to a new card.</p>
             </div>
         </div>
 
@@ -148,84 +153,78 @@
         <div class="faq-item">
             <button class="faq-question">How secure is a Village Wallet card?</button>
             <div class="faq-answer">
-                <p>Reasonably safe for small amounts. Please understand the limits before you load it:</p>
+                <p>Good against theft and copying; not a vault. For cards made in the app (v3):</p>
                 <ul>
-                    <li><strong>The private key is encrypted</strong> with AES-256, using a key made from your PIN (PBKDF2-SHA256, 150,000 rounds).</li>
-                    <li><strong>But the PIN is the only lock.</strong> Anyone who can read your card can copy the encrypted data and try every PIN on a computer. A laptop can try all 6-digit PINs in a few hours; one gaming graphics card can do it in under a minute.</li>
-                    <li><strong>The merchant's phone decrypts your key</strong> when you pay. Only pay at phones you trust, running the official app.</li>
-                    <li><strong>The app uses a small proxy server</strong> for gas prices and transaction history. It never receives your PIN or key, but it sees which addresses are looked up.</li>
+                    <li><strong>The chip guards the PIN.</strong> It counts wrong PINs itself and <strong>locks for good after 5 in a row</strong>. A thief gets 5 guesses out of a million.</li>
+                    <li><strong>A copied card is useless.</strong> Anyone can read the card's address (so people can pay you), but the encrypted key can't be read without the PIN.</li>
+                    <li><strong>The merchant's phone handles your key</strong> for the moment it signs your payment. Only pay at phones you trust, running the official app.</li>
+                    <li><strong>A payment recorded over the air</strong> by someone right next to you with special equipment could reveal your PIN. That's the main reason to keep amounts small.</li>
                     <li><strong>No professional audit.</strong> The code is open for anyone to read, but nobody has been paid to audit it.</li>
                 </ul>
+                <p>All the details, with numbers: <a href="https://github.com/satoshistackalotto/village-wallet/blob/main/docs/SECURITY-MODEL.md">security model</a>.</p>
                 <div class="important-box">
-                    ⚠️ <strong>Keep only what you could afford to lose on a card.</strong> Use a 6-digit PIN that isn't a date or a pattern.
+                    ⚠️ <strong>Keep only what you'd carry as cash on a card.</strong> Choose a PIN that isn't a date or a pattern, and cover the screen while you type it.
                 </div>
             </div>
         </div>
         <div class="faq-item">
-            <button class="faq-question">What if I lose my card?</button>
+            <button class="faq-question">Can someone steal my money if they find my card?</button>
+            <div class="faq-answer">
+                <p><strong>A v3 card: very unlikely.</strong> Without your PIN they get 5 guesses, then the card locks for good. If they also know your PIN, they can spend straight away, so never keep the PIN with the card, and move the money with your backup key if the card goes missing.</p>
+                <p><strong>An older v1/v2 card: possibly, given a little time.</strong> They can copy it and try PINs on a computer. Move the money as soon as you notice it's gone.</p>
+            </div>
+        </div>
+        <div class="faq-item">
+            <button class="faq-question">What if I lose my card, or it locks?</button>
             <div class="faq-answer">
                 <ol>
-                    <li><strong>Act straight away.</strong> Don't rely on the PIN to protect the funds for long.</li>
-                    <li>Open the <a href="decrypt.html">decrypt tool</a> on a computer you trust and recover your private key from your backup and PIN.</li>
-                    <li>Import it into MetaMask or another wallet and <strong>move all the funds to a new address</strong>.</li>
+                    <li>Take the <strong>backup key</strong> you wrote down when you made the card.</li>
+                    <li>In the app: <strong>Make a card → Replace a card</strong> puts the same wallet on a new card. Or import the backup key into MetaMask or any Ethereum wallet (<em>Import account</em>) and move the money.</li>
                 </ol>
                 <div class="important-box">
-                    💡 <strong>Prevention:</strong> keep the backup key the generator gave you somewhere safe and offline, never with the card.
+                    💡 The backup key is the only way back. Keep it on paper, at home, never with the card, and never as a photo.
                 </div>
-            </div>
-        </div>
-        <div class="faq-item">
-            <button class="faq-question">Can someone steal my funds if they find my card?</button>
-            <div class="faq-answer">
-                <p><strong>Possibly, given time.</strong> They need your PIN to spend, but they can copy the card and try PINs offline. A 6-digit PIN only buys a little time against someone who knows what they're doing, so move your funds as soon as you notice the card is gone.</p>
-                <p>If they also know your PIN, they can spend straight away. So:</p>
-                <ul>
-                    <li>Never write the PIN on the card or keep it with the card</li>
-                    <li>Don't let strangers tap or "check" your card</li>
-                    <li>Move the funds quickly if the card goes missing</li>
-                </ul>
-            </div>
-        </div>
-        <div class="faq-item">
-            <button class="faq-question">Is a more secure card coming?</button>
-            <div class="faq-answer">
-                <p>Yes. Card format v3 is being built and tested. It uses the NFC chip's own password so the encrypted key can't be read or copied without it, and the card locks itself for good after 5 wrong tries. A locked card is recovered with your backup key. Follow progress on <a href="https://github.com/satoshistackalotto/village-wallet">GitHub</a>.</p>
             </div>
         </div>
         <div class="faq-item">
             <button class="faq-question">Do you store my private keys?</button>
             <div class="faq-answer">
-                <p><strong>No.</strong> The generator runs entirely in your browser and works offline; nothing is sent anywhere. You can disconnect from the internet before you generate a card, and check the code yourself on <a href="https://github.com/satoshistackalotto/village-wallet">GitHub</a>.</p>
+                <p><strong>No.</strong> The app makes the key on your phone, shows you the backup once, writes the key to the card and wipes it from memory. Nothing is sent anywhere; you can even make cards in aeroplane mode. Check the code yourself on <a href="https://github.com/satoshistackalotto/village-wallet">GitHub</a>.</p>
+            </div>
+        </div>
+        <div class="faq-item">
+            <button class="faq-question">Will anyone ever ask for my PIN or backup key online?</button>
+            <div class="faq-answer">
+                <p><strong>No. Never type them into a website or tell them to anyone</strong>, including someone claiming to be support. Only type your PIN into the Village Wallet app while your card is on the phone.</p>
             </div>
         </div>
 
-        <div class="category">💳 Using Your Wallet</div>
+        <div class="category">💳 Using Your Card</div>
 
         <div class="faq-item">
             <button class="faq-question">How do I check my balance?</button>
             <div class="faq-answer">
                 <ol>
-                    <li>Open the Village Wallet app and tap <strong>Check Balance</strong></li>
+                    <li>Open the app and tap <strong>Check Balance</strong></li>
                     <li>Hold the card on the back of the phone</li>
                 </ol>
-                <p>No PIN is needed, because only the public address is used.</p>
+                <p>The app shows what the card holds on every network at once, with a total in dollars. No PIN is needed: only the public address is used.</p>
             </div>
         </div>
         <div class="faq-item">
-            <button class="faq-question">How do I receive crypto?</button>
+            <button class="faq-question">How do I receive crypto on my card?</button>
             <div class="faq-answer">
-                <p>Share the card's public address (0x...), shown in the app or printed on the card. It is safe to share with anyone.</p>
+                <p>Share the card's public address (0x...), shown in the app after Check Balance. It's safe to share with anyone, and it's the same on every network.</p>
             </div>
         </div>
         <div class="faq-item">
             <button class="faq-question">How do I pay with my card?</button>
             <div class="faq-answer">
                 <ol>
-                    <li>The merchant opens the Village Wallet app and sets the amount</li>
-                    <li>You tap your card on their phone</li>
-                    <li>You enter your PIN and the payment is sent</li>
+                    <li>The merchant opens the Village Wallet app, chooses the network and coin, and sets the amount</li>
+                    <li>You tap your card on their phone and type your PIN</li>
+                    <li>You tap the card again to approve, check the amount and fee, and the payment is sent</li>
                 </ol>
-                <p>To send to any other address, import your key into MetaMask with the <a href="decrypt.html">decrypt tool</a>.</p>
             </div>
         </div>
         <div class="faq-item">
@@ -234,22 +233,16 @@
                 <ul>
                     <li><strong>Ethereum</strong> (ETH)</li>
                     <li><strong>Polygon</strong> (POL, formerly MATIC)</li>
-                    <li><strong>Arbitrum</strong> (ETH)</li>
+                    <li><strong>Arbitrum</strong>, <strong>Base</strong>, <strong>Optimism</strong> (ETH)</li>
+                    <li><strong>BNB Chain</strong> (BNB)</li>
                 </ul>
-                <p>Your card has the same address on all three, with a separate balance on each.</p>
+                <p>Plus USDT, USDC and DAI on all six, and WBTC on five. Your card has the same address everywhere, with a separate balance on each network. A card needs a little of the network's own coin to pay fees.</p>
             </div>
         </div>
         <div class="faq-item">
-            <button class="faq-question">How do I import my wallet into MetaMask?</button>
+            <button class="faq-question">What happens when someone taps my card with a phone that doesn't have the app?</button>
             <div class="faq-answer">
-                <ol>
-                    <li>Open the <a href="decrypt.html">decrypt tool</a>, ideally on an offline computer</li>
-                    <li>Enter your backup (the encrypted key or card data), your PIN and the card serial</li>
-                    <li>Copy the private key it shows, then in MetaMask choose <strong>Import account</strong> and paste it</li>
-                </ol>
-                <div class="important-box">
-                    ⚠️ Once the private key has been shown on a screen, treat the card as exposed and consider moving larger amounts to a fresh wallet.
-                </div>
+                <p>New cards carry a link to a page explaining what the card is and how to get the app. It never shows your PIN or key.</p>
             </div>
         </div>
 
@@ -258,13 +251,13 @@
         <div class="faq-item">
             <button class="faq-question">What is stored on the card?</button>
             <div class="faq-answer">
-                <p>A small JSON record with your public address, your encrypted private key, the card serial number and network details. The exact layout is in the <a href="https://github.com/satoshistackalotto/village-wallet/blob/main/docs/NFC-FORMAT-SPEC.md">card format spec</a>.</p>
+                <p>A public part anyone can read (address, optional name, serial number, and a link), and a secret part (your private key, encrypted and tied to that one chip) that the chip only releases after the right PIN. The exact layout is in the <a href="https://github.com/satoshistackalotto/village-wallet/blob/main/docs/NFC-FORMAT-SPEC.md">card format spec</a>.</p>
             </div>
         </div>
         <div class="faq-item">
             <button class="faq-question">What if I forget my PIN?</button>
             <div class="faq-answer">
-                <p>The PIN can't be reset. If you have your unencrypted backup key, import it into a new wallet. If you only have the encrypted backup, you will need the PIN to unlock it.</p>
+                <p>The PIN can't be reset or recovered. Use your backup key: <strong>Make a card → Replace a card</strong> gives you a new card with a new PIN, or import the key into another wallet.</p>
             </div>
         </div>
         <div class="faq-item">
@@ -273,8 +266,8 @@
                 <ul>
                     <li>Turn on NFC in your phone's settings</li>
                     <li>Remove a thick or metal phone case</li>
-                    <li>Hold the card still on the back of the phone for a few seconds, and try different spots</li>
-                    <li>Check the card with another NFC app (for example NFC Tools)</li>
+                    <li>Hold the card still on the back of the phone, and try different spots (the NFC area is often near the camera)</li>
+                    <li>If the "Hold the card" box times out, just try again: older phones sometimes miss a tap</li>
                 </ul>
             </div>
         </div>
@@ -282,17 +275,17 @@
             <button class="faq-question">The app says my PIN is wrong</button>
             <div class="faq-answer">
                 <ul>
-                    <li>Check you are using the right card for that PIN</li>
-                    <li>Try the <a href="decrypt.html">decrypt tool</a> with your backup to check the PIN</li>
+                    <li>Check you're using the right card for that PIN</li>
+                    <li><strong>Stop before you reach 5 wrong tries on a v3 card</strong>: the 5th locks it for good. If you're unsure, use your backup key instead.</li>
                 </ul>
             </div>
         </div>
         <div class="faq-item">
-            <button class="faq-question">Why did my transaction fail?</button>
+            <button class="faq-question">Why did my payment fail?</button>
             <div class="faq-answer">
                 <ul>
-                    <li><strong>Not enough funds for gas</strong>: the card needs some of the network's coin to pay fees</li>
-                    <li><strong>Network busy</strong>: try again in a few minutes</li>
+                    <li><strong>Not enough for fees</strong>: the card needs a little of the network's own coin (ETH, POL or BNB) to pay the fee, even when paying in USDT or USDC</li>
+                    <li><strong>An earlier payment is still pending</strong>: wait a minute and try again</li>
                     <li><strong>No internet</strong>: the merchant's phone needs a connection</li>
                 </ul>
             </div>
@@ -300,7 +293,13 @@
         <div class="faq-item">
             <button class="faq-question">Is there an iPhone app?</button>
             <div class="faq-answer">
-                <p>Not at the moment; the app is Android only. iPhone users can import their key into MetaMask, or pay at an Android merchant phone.</p>
+                <p>Not at the moment; the app is Android only. Anyone can still pay with a card at an Android merchant phone, and a backup key works in any Ethereum wallet on iPhone.</p>
+            </div>
+        </div>
+        <div class="faq-item">
+            <button class="faq-question">I have an old card from the web generator. How do I recover it?</button>
+            <div class="faq-answer">
+                <p>Cards made before v3.0 (formats v1 and v2) can be recovered on the <a href="decrypt.html">recovery page</a>, ideally on an offline computer, with the card data and PIN. Then move the money to a new card made in the app.</p>
             </div>
         </div>
 
@@ -322,8 +321,7 @@
             <p style="margin-bottom: 20px;">Ask on <a href="https://github.com/satoshistackalotto/village-wallet/issues">GitHub</a>.</p>
             <p style="font-size: 14px; color: #666;">
                 <a href="index.html">Home</a> •
-                <a href="generator.html">Card Generator</a> •
-                <a href="decrypt.html">Decrypt Tool</a> •
+                <a href="decrypt.html">Recovery page (old cards)</a> •
                 <a href="https://github.com/satoshistackalotto/village-wallet">GitHub</a>
             </p>
         </div>

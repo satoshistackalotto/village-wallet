@@ -1,72 +1,92 @@
-# 🐘 Village Wallet v2.5.1
+# 🐘 Village Wallet v3.0
 
-**Open-source NFC crypto cards for Ethereum and beyond**
+**Open-source tap-to-pay crypto cards for Ethereum and beyond**
 
-> Tap-to-pay crypto wallet with NFC card support • 6 networks • 5 tokens • ENS names • Open source
+> Make a card in the app, tap it to pay • 6 networks • USDT, USDC, DAI, WBTC • ENS names • Open source
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-2.5.1-blue.svg)](https://github.com/satoshistackalotto/village-wallet)
+[![Version](https://img.shields.io/badge/version-3.0.0-blue.svg)](https://github.com/satoshistackalotto/village-wallet/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/satoshistackalotto/village-wallet/total)](https://github.com/satoshistackalotto/village-wallet/releases)
-[![Security](https://img.shields.io/badge/security-read%20the%20limits-orange.svg)](#-security-model)
+[![Security](https://img.shields.io/badge/security-read%20the%20limits-orange.svg)](#-how-your-pin-protects-a-v3-card)
 [![React Native](https://img.shields.io/badge/React%20Native-0.82-61dafb.svg)](https://reactnative.dev/)
 
 ---
 
 ## What is Village Wallet?
 
-Village Wallet turns an NFC card into a crypto wallet. Tap your card to pay with crypto just like contactless payment — with ETH, WBTC, USDT, USDC, DAI, and native tokens across 6 networks.
+Village Wallet turns a cheap NFC card into a crypto wallet you pay with by tapping, like a
+contactless card: ETH, USDT, USDC, DAI, WBTC and each network's own coin, on 6 networks.
 
-No seed phrases. No accounts. Just a card, a PIN, and your crypto.
+No seed phrases. No accounts. No servers holding your money. Just a card, a PIN, and the app.
 
-> ⚠️ **Treat a Village Wallet card like cash.** Only keep amounts on it you'd be OK losing. Read [Security model](#-security-model) to see what the PIN does and doesn't protect.
+> 💳 **Village Wallet cards are pocket-money cards.** Keep amounts on them that you'd carry as
+> cash. Read [how your PIN protects a card](#-how-your-pin-protects-a-v3-card) to see what the
+> card does and doesn't protect against.
 
 ---
 
-## ✨ What's New in v2.5.1
+## ✨ What's New in v3.0
 
-### 🔒 Security fixes
-- **Release APK signed with the project's own key** (earlier APKs were signed with a development key). One-time step: uninstall the old app, then install v2.5.1. Your funds are on your card, not in the app.
-- **App ignores certificates the user installs on the phone**, so one can't be used to intercept the app's traffic (fake balances, gas prices or ENS answers). It trusts the phone's built-in certificates plus 9 public root certificates bundled with the app, so it also works on older phones (tested on Android 7.0).
-- **Payment refused if a card's key doesn't match the card's address** (damaged or tampered card).
-- **Card text read correctly**: ENS names with £, accents or emoji (e.g. 🇬🇧🇬🇧.eth) used to be garbled.
-- **Card generator makes v2 cards only**, and works fully offline: libraries are stored next to the page with integrity checks, no CDN.
-- **Recovery page reads v1 and v2 cards** (it couldn't read v2 before).
-- Payment confirmation screen now shows all its labels; missing translations fall back to English.
-- Card Generator link moved to GitHub Pages; transaction history uses the project's Cloudflare proxy.
+### 💳 Make cards in the app: no generator, no NFC Tools, no browser
+Everything now happens inside Village Wallet. **The web Card Generator is retired**, and you
+don't need NFC Tools or any other app to write a card.
 
-### 🐛 Fixes
-- **Arbitrum, Base and Optimism payments** could fail with "max fee per gas less than block base fee" when the fee rose slightly before the payment went through. The app now allows headroom (you're only charged the actual fee) and uses a tiny tip instead of the library default.
-- **Merchant ENS name**: the address box no longer auto-capitalises or autocorrects, and spaces are removed before looking the name up.
-- 43 dependency warnings reduced: all critical ones fixed (minor and patch updates only).
+**Home → Make a card:**
+1. Choose a 6-digit PIN (typed twice; easy PINs like 123456 are refused).
+2. Write down the backup key on paper. It's shown once, as text, and the app checks you copied it.
+3. Tap a blank NTAG215 or NTAG216 card, then tap it again. The app writes the card, reads it
+   back with your PIN to check it, and locks it so it can't be changed.
+
+It works offline: turn on aeroplane mode (with NFC on) while you make a card.
+Lost a card? **Make a card → Replace a card** puts the same wallet on a new card from its backup key.
+
+### 🔒 Stronger cards (card format v3)
+- **The chip guards the PIN.** The card's own chip checks the PIN and **locks itself for good
+  after 5 wrong PINs in a row**. The count is kept on the chip, not in the app, so it can't be
+  reset or bypassed with another app.
+- **A copied card is useless.** The private key is encrypted and kept in a protected part of the
+  chip that can only be read after the right PIN. The encryption is tied to that one chip.
+- **The key is used once.** On payment the app signs straight away and wipes the key from memory.
+- **No QR code of your key.** The backup key is text only, so it isn't photographed into a cloud backup.
+- v3 cards are **pocket-money cards**: for small amounts. Read [how the cards are protected, and
+  their limits](#-how-your-pin-protects-a-v3-card).
+
+### 🌐 Cards explain themselves
+New cards carry a link: a phone **without** the app that taps the card opens a page explaining
+what it is, how to get the app, and why never to type the PIN into a website. It shows no PIN or
+key. (You can switch the link off when making a card.)
+
+### 🧭 Easier to use
+- **Network menu:** tap the network name to see every network and whether it's connected.
+- **Payment address on the Receive screen:** set, check (ENS) and change it where you use it.
+- **Faster cards:** writing a card takes about 2 seconds, and reading one a blink, even on a 2015 phone.
+- **"Hold the card" box** with a Cancel button for every tap; fixes the "only one request at a
+  time" error after leaving a card read half-way.
+- **Back button works** on every screen (it used to close the app).
+- **Six languages complete:** English, 日本語, Français, Deutsch, Español, Ελληνικά.
+
+### 💳 Older cards (v1, v2)
+They still work for payments. The app shows a notice on them: their PIN can be guessed by anyone
+who copies the card with an NFC phone, so **move their money to a new v3 card**.
+
+### ⬆️ Upgrading from v2.5.1
+Install over the top: v3.0 is signed with the same key as v2.5.1 (check the certificate below).
+Your money is on your cards, not in the app.
 
 ### ✅ Check your download
-The APK is signed with this certificate. Android shows it under the app's details, or check on a computer with `apksigner verify --print-certs app-release.apk`:
+The APK is signed with this certificate. Android shows it under the app's details, or check on a
+computer with `apksigner verify --print-certs village-wallet-v3.0.0.apk`:
 ```
 SHA-256: 6f:71:8e:a9:3e:9d:2b:31:d8:df:b4:15:a6:13:44:a4:4a:e0:2a:19:43:03:15:57:67:e5:06:8b:e3:3a:c6:15
 ```
+Only install Village Wallet from this page. Never from a link someone sends you.
 
-### From v2.5.0
-PBKDF2 card encryption (v2 format), API key removed from source, nonce check against double-spend, EIP-55 checksum check, RPC chain ID check, production logging stripped. See [`SECURITY-AUDIT-v2.5.0.md`](docs/SECURITY-AUDIT-v2.5.0.md) and the corrections below.
-
-> **Correction to earlier claims.** The v2.5.0 notes said a 6-digit PIN takes "25-50+ hours" to brute-force. That's wrong: card data can be copied by any NFC phone, and the card serial is on the card, so the PIN can be guessed on a computer in **seconds (4 digits) to minutes (6 digits)**. The in-app 5-attempt lockout doesn't stop this, because an attacker doesn't use the app. The `Uint8Array` key handler also does less than claimed: the key briefly exists in normal app memory too. A fix (card format v3, which uses the NFC chip's own password lock and attempt limit) is in progress.
-
-### 🌐 New Features
-
-- **ENS resolution fixed** — Now works on any selected network (always resolves via Ethereum mainnet)
-- **ENS confirmation** — Shows resolved on-chain address for verification before saving
-- **WBTC support** — Wrapped Bitcoin added across Ethereum, Polygon, Arbitrum, Optimism, and BNB Chain
-- **Default network** — App opens on Ethereum mainnet
-- **Standard address format** — All addresses displayed as `0x1234...56789` throughout the app
-- **API privacy proxy** — Optional Cloudflare Worker proxy hides user IPs from Etherscan
-
-### 📜 Carried Forward from v2.4.x
-
-- Transaction history viewer with phishing/spam filtering
-- Confetti animation on successful payments
-- Layer 2 gas optimization (Arbitrum, Optimism, Base)
-- Stablecoin USD display fix ($1:1 for USDT/USDC/DAI)
-- Multi-language support (English included, add your own)
-- Live price feeds from Coinbase
+### Earlier versions
+- **v2.5.1:** release key signing, Android 7 certificates, L2 fee fix, honest security notes.
+- **v2.5.0:** PBKDF2 card encryption (v2), API key removed from the app, double-spend nonce
+  check, EIP-55 checksum check, RPC chain-ID check. See [`docs/SECURITY-AUDIT-v2.5.0.md`](docs/SECURITY-AUDIT-v2.5.0.md)
+  and its corrections.
+- **v2.4.x:** transaction history with spam filtering, L2 gas optimisation, live prices, confetti.
 
 ---
 
@@ -82,100 +102,160 @@ PBKDF2 card encryption (v2 format), API key removed from source, nonce check aga
 
 ## 📱 Download
 
-- **[Android APK](https://github.com/satoshistackalotto/village-wallet/releases/latest)** — Download and install directly
-- **[Card Generator](https://satoshistackalotto.github.io/village-wallet/website/generator.html)** — Create cards (v2 format). For offline use, download the `website` folder and open `generator.html`
-- **iOS** — Coming soon
+- **[Android APK](https://github.com/satoshistackalotto/village-wallet/releases/latest)**: make cards, check balances and take payments, all in the app
+- **[Recovery page](https://satoshistackalotto.github.io/village-wallet/website/decrypt.html)**: only for **older v1/v2 cards**, to recover their key with the PIN. v3 cards are recovered with their backup key, which any Ethereum wallet can import.
+- **iOS**: not yet
 
 ---
 
 ## 🌍 Supported Networks & Tokens
 
-| Network | Symbol | Type | Status |
-|---------|--------|------|--------|
-| Ethereum | ETH | Mainnet | ✅ |
-| Polygon | MATIC | Sidechain | ✅ |
-| Arbitrum | ETH | Layer 2 | ✅ |
-| Base | ETH | Layer 2 | ✅ |
-| Optimism | ETH | Layer 2 | ✅ |
-| BNB Chain | BNB | Sidechain | ✅ |
+| Network | Coin | Type |
+|---------|------|------|
+| Ethereum | ETH | Mainnet |
+| Polygon | POL (formerly MATIC) | Sidechain |
+| Arbitrum | ETH | Layer 2 |
+| Base | ETH | Layer 2 |
+| Optimism | ETH | Layer 2 |
+| BNB Chain | BNB | Sidechain |
 
-| Token | Networks | Type |
-|-------|----------|------|
-| USDT | All 6 | Stablecoin |
-| USDC | All 6 | Stablecoin |
-| DAI | All 6 | Stablecoin |
-| WBTC | ETH, Polygon, Arbitrum, Optimism, BNB | Wrapped Bitcoin |
+| Token | Networks |
+|-------|----------|
+| USDT | All 6 |
+| USDC | All 6 |
+| DAI | All 6 |
+| WBTC | Ethereum, Polygon, Arbitrum, Optimism, BNB Chain |
 
-Plus each network's native token (ETH, MATIC, BNB).
+A card has the same address on every network, with a separate balance on each. **Check Balance**
+shows them all at once.
 
 ---
 
-## 🔒 Security Model
+## 🔐 How your PIN protects a v3 card
 
-```
-Card Generation (offline)
-  • Random 32-byte private key via crypto.getRandomValues()
-  • PBKDF2-SHA256 (150,000 iterations) + AES-256-CBC encryption
-  • Output: NFC JSON with encrypted key + public address
+> **Village Wallet v3 cards are pocket-money cards.** Great against theft and copying, weaker than
+> a bank card against someone secretly recording your payments. Keep small amounts on them.
 
-NFC Card
-  • Stores: address, encrypted key, serial, optional ENS name
-  • Encrypted key requires PIN + serial to decrypt
-  • v2 format: "v2:" + base64(salt) + ":" + base64(iv) + ":" + base64(ciphertext)
+### 1. The chip itself guards the PIN
+The card's secret key is stored in a protected area of the NFC chip (NXP NTAG215/216). The chip
+will only release it to a phone that proves it knows the PIN, and it **counts wrong PINs itself**:
+the **5th wrong PIN in a row locks the card for good**. After that, even the right PIN is refused,
+and the money can only be moved with the backup key you wrote down when the card was made.
+A correct PIN before then resets the count.
 
-Payment Flow
-  1. Merchant sets amount and network
-  2. Customer taps card → NFC read
-  3. Customer enters PIN (5 attempts max, then 5-min lockout)
-  4. App decrypts key → estimates gas → shows preview
-  5. On confirm: re-decrypt → verify nonce → sign → broadcast → clear key
-  6. 2-minute auto-expiry if not confirmed
-```
+So a thief who finds or steals a card gets **5 guesses out of 1,000,000 possible PINs**:
+a 1 in 200,000 chance.
 
-**What the design does:**
-- ✅ Key is encrypted on the card (PBKDF2-SHA256, 150,000 iterations + AES-256)
-- ✅ The app doesn't store the PIN or key after a payment
-- ✅ No tracking or analytics. Transaction history goes through the project's Cloudflare proxy so Etherscan doesn't see your IP; balances and payments use public blockchain nodes directly
-- ✅ 100% open source — check the code yourself
+### 2. A copied card is useless
+Anyone can read the *public* part of a card with a phone: its address and name, so people can
+send money to it. The *secret* part can't be read or copied without the PIN. With older v1/v2
+cards a thief could copy the card and try every PIN on a computer; with v3 there's nothing to copy.
 
-**Known limits (please read):**
-- ⚠️ **Card data can be copied** by any NFC phone held close to the card. With a copy, a 4–6 digit PIN can be guessed on a computer in seconds to minutes. **Keep only small amounts on a card.** (Fix in progress: card format v3.)
-- ⚠️ **The merchant's phone sees your PIN and key during a payment.** An honest Village Wallet app forgets them; a modified app could keep them. Only tap your card at merchants you trust.
-- ⚠️ Keep your private key backup safe — it's the only way to recover funds if a card is lost or damaged.
-- ❌ We don't control network gas fees.
+### 3. Key stretching: making each guess expensive
+When you pay, the merchant's phone doesn't send your PIN to the card directly. It first runs
+the PIN through a deliberately slow calculation called **key stretching** (PBKDF2-HMAC-SHA256),
+repeating it thousands of times ("rounds"). Out come the card's password and the key that
+decrypts your secret. The card's own ID and serial number are mixed in, so the result is
+different for every card.
+
+**Why do this?** It only matters in one situation: someone with special radio equipment,
+within about a metre, **recording a payment while it happens**. With that recording they could
+try PINs on their own computer, where the chip can't count their guesses. Key stretching makes
+every one of those guesses cost real computing time.
+
+**Why only 3,000 rounds?** Because the customer waits for the same calculation at every payment.
+We measured it on an older phone (Galaxy S6, 2015) at about 1 millisecond per round:
+
+| Rounds | Customer waits (2015 phone) | Attacker with a recording tries *all* 1,000,000 PINs (one high-end gaming graphics card, rough estimate) |
+|---|---|---|
+| **3,000** (v3 cards) | **about 3 seconds** | about a second |
+| 20,000 | about 20 seconds | a few seconds |
+| 150,000 | about 2.5 minutes | under a minute |
+
+A graphics card is thousands of times faster than a phone, and a 6-digit PIN has only a million
+possibilities, so **no number of rounds can stop someone who has a recording**: more rounds would
+only make every honest customer wait longer. The round count is stored on each card, so future
+cards can use more as phones get faster, without breaking existing cards.
+
+**So the real protection against recording is distance and timing:** the chip only sends
+anything during a payment, at very short range, so the attacker has to be right next to you, with
+special equipment, at that moment.
+
+### 4. How these cards can be attacked, honestly
+| Attack | v3 card |
+|---|---|
+| Card stolen or found | ✅ protected: 5 guesses, then locked for good |
+| Card copied with an NFC phone | ✅ protected: only the public address can be copied |
+| Dishonest merchant app | ⚠️ not protected: the merchant's phone handles your key for a moment |
+| Payment secretly recorded (hidden sniffer near a till) | ⚠️ partly: a recording can reveal your PIN in seconds; taking the money usually also needs your card, or a sniffer very close to it |
+
+**How this compares with a bank card:** a bank card's chip is a tiny computer (a "secure
+element") that signs each payment itself, so its key never leaves the chip and a recording is
+useless. Our NFC chip is a memory chip with a password: the phone has to receive the encrypted
+key to sign. Secure-element crypto cards (such as Tangem or Keycard) work like bank cards and are
+stronger, but you have to **trust the company that made the chip**, which you can't check
+yourself. Village Wallet takes the opposite trade: a simple chip, and everything that matters
+happens in open-source code anyone can read.
+
+**Full details, distances, numbers and our plans:** [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md)
+
+### 5. What you can do
+- Choose a PIN that isn't a birthday, a pattern or 123456 (the app refuses the most common ones).
+- Cover the screen while you type your PIN, like at a cash machine.
+- Only pay at phones you trust, running the official app: the merchant's phone does handle your
+  key for the moment it signs the payment.
+- Keep only spending money on a card, and keep the backup key at home, away from the card.
+
+### Planned improvements
+- **Longer PIN or passphrase** (optional): a 10-digit PIN makes a recorded payment 10,000× harder
+  to crack; a few random words make it practically impossible. This is the change that really
+  helps against the recording attack.
+- **Secure-element cards** (open-source Keycard) alongside NTAG cards in the same app, for larger
+  amounts: the key never leaves the card.
+- **Public "break this card" challenges** at developer events, with small amounts on real cards.
+- **NTAG 424 DNA cards** (a premium card option): AES-128 encryption, proof on every tap that the
+  card is genuine (so fake or cloned cards are spotted), and encrypted data transfer. See the
+  roadmap for details.
+
+### Older v1/v2 cards
+Cards made with the old web generator store their encrypted key where any NFC phone can copy it,
+so their PIN can be guessed on a computer in seconds to minutes. The app still accepts them and
+shows a notice: **move their money to a new v3 card**.
 
 ---
 
 ## 🚀 Quick Start
 
-### For Users
+### For card holders
+1. **Install the app** from [Releases](https://github.com/satoshistackalotto/village-wallet/releases/latest)
+   and check its certificate (below). Only install it from there.
+2. **Get blank NTAG215 or NTAG216 cards** (NFC stickers or cards; NTAG213 is too small).
+3. **Home → Make a card.** Choose a PIN, write the backup key on paper, tap the card twice.
+4. **Put a small amount on it:** send coins to the card's address, then **Check Balance** by tapping the card.
+5. Keep the backup key away from the card. It's the only way back if the card is lost or locked.
 
-1. **Download the app** from [Releases](https://github.com/satoshistackalotto/village-wallet/releases/latest)
-2. **Generate a card** with the [Card Generator](https://satoshistackalotto.github.io/village-wallet/website/generator.html) (best: download the `website` folder and run it offline). **Save the private key backup.**
-3. **Write to NFC card** using [NFC Tools](https://play.google.com/store/apps/details?id=com.wakdev.wdnfc) — paste the JSON output
-4. **Use your card** — tap to check balance (no PIN), tap + PIN to pay
+### For merchants
+1. **Receive Payment →** enter where payments should go (your address or ENS name) in the
+   **Payments go to** box. The app shows the address the name points to before saving.
+2. Choose the network (tap its name) and the coin, type the amount, tap **Ready for Payment**.
+3. The customer taps their card, types their PIN on your phone, and taps the card again.
+4. Check the preview (amount and network fee), then confirm.
 
-### For Developers
+### For developers
 
 ```bash
 git clone https://github.com/satoshistackalotto/village-wallet.git
 cd village-wallet
 npm install
 
-# Release builds need your own signing key — see SIGNING-SETUP.md
+# Card code tests: 49 tests on a simulated NTAG215 chip (password, wrong-PIN lock, lock bits)
+npx tsx --test test/*.test.ts
+
+# Release builds need your own signing key (see SIGNING-SETUP.md)
 # Never put API keys in the app: they can be read from the APK.
 # Etherscan calls go through the Cloudflare Worker in proxy/ (key stored as a Worker secret).
-
-# Android
 cd android && ./gradlew assembleRelease
 ```
-
-### For Merchants
-
-1. Open Settings → enter your wallet address or ENS name (e.g., `stems.eth`)
-2. The app resolves the ENS name and shows the on-chain address for verification
-3. Select network and token
-4. Enter amount → customer taps card → enters PIN → payment sent
 
 ---
 
@@ -183,108 +263,98 @@ cd android && ./gradlew assembleRelease
 
 ```
 village-wallet/
+├── App.tsx                  # Main app (screens, payments, balances, history)
+├── index.js                 # Entry point (loads the secure random source first)
 ├── src/
-│   └── (older versions, for reference)
-├── App.tsx                  # Main application (v2.5.1)
-├── index.js                 # Entry point (loads secure random source first)
+│   ├── v3/
+│   │   ├── cardV3.ts        # v3 card format: key stretching, encryption, card layout
+│   │   ├── ntag.ts          # NTAG215/216 commands (password, fast read, locks)
+│   │   ├── cardFlows.ts     # make a card, unlock for a payment, sign and wipe
+│   │   ├── CreateCardScreen.tsx
+│   │   ├── strings.ts       # v3 text in 6 languages
+│   │   ├── ui.tsx           # PIN box, "hold the card" box
+│   │   └── rnTransport.ts   # NFC connection (React Native)
+│   └── CardLab.tsx          # hardware test screen (development builds only)
+├── test/                    # tests + NTAG215 simulator
 ├── android/                 # Android build config (signing, network security)
+├── card/                    # page a phone without the app opens when it taps a card
 ├── website/
-│   ├── generator.html       # Card generator (v2 format, offline)
-│   ├── decrypt.html         # Recovery page (reads v1 + v2 cards)
-│   └── lib/                 # Pinned crypto libraries + card-format.js
+│   ├── index.html, FAQ.html
+│   ├── decrypt.html         # recovery page for older v1/v2 cards
+│   └── lib/                 # pinned crypto libraries for the recovery page
 ├── proxy/
 │   └── proxy-worker.js      # Cloudflare Worker API proxy
 ├── docs/
-│   ├── SECURITY-AUDIT-v2.5.0.md
-│   ├── NFC-FORMAT-SPEC.md
-│   ├── FORK-GUIDE.md
-│   └── FAQ.md
-├── screenshots/
-├── android/
-├── ios/
-├── .env.example             # API key template
+│   ├── SECURITY-MODEL.md    # threat model, attacks, comparisons
+│   ├── NFC-FORMAT-SPEC.md   # card formats v1, v2, v3
+│   └── ...
 └── README.md
 ```
 
 ---
 
-## 🔐 API Privacy Proxy (Optional)
+## 🔐 API Privacy Proxy
 
-By default, the app calls Etherscan directly for transaction history and gas prices. For privacy-conscious deployments, a Cloudflare Worker proxy is included that strips user IPs:
+Transaction history and gas prices come from Etherscan through a small Cloudflare Worker, so
+Etherscan doesn't see users' IP addresses. The Worker never receives PINs or keys; it does see
+which addresses are looked up. Balances and payments go to public blockchain nodes directly.
 
 ```
-Without proxy: Phone (user IP) → Etherscan (sees IP)
-With proxy:    Phone (user IP) → Your proxy → Etherscan (sees proxy IP only)
+Phone (user IP) → project proxy → Etherscan (sees the proxy's IP only)
 ```
 
-Deploy instructions: See [`docs/PROXY-SETUP-GUIDE.md`](docs/PROXY-SETUP-GUIDE.md)
+Deploy your own: see [`docs/PROXY-SETUP-GUIDE.md`](docs/PROXY-SETUP-GUIDE.md)
 
 ---
 
-## 📖 NFC Card Format
+## 📖 NFC Card Format (v3)
 
-Cards store JSON on NFC NDEF text records:
+| Card memory (NTAG215) | What | Who can read it |
+|---|---|---|
+| Public part | Website link, then a text record: `{"v":"3.0","addr","ens","serial","net","i"}` | Anyone (read-only once made) |
+| Secret part | Private key, AES-256-GCM encrypted, bound to this chip | Only after the card password |
+| Settings | Password from the PIN; 5th wrong PIN locks for good | Frozen once made |
 
-```json
-{
-  "v": "2.0",
-  "net": "ethereum",
-  "addr": "0xdh3821713jdns876Hb56C9dd99028173628364t37",
-  "ekey": "v2:base64salt:base64iv:base64ciphertext",
-  "serial": "VLG-001",
-  "ens": "alice.village.eth"
-}
-```
-
-| Field | Description |
-|-------|-------------|
-| `v` | Format version: `"1.0"` (legacy) or `"2.0"` (PBKDF2) |
-| `net` | Default network |
-| `addr` | Public Ethereum address |
-| `ekey` | Encrypted private key |
-| `serial` | Card serial number |
-| `ens` | ENS name (optional) |
+The PIN becomes the card password and the encryption key through PBKDF2-HMAC-SHA256
+(`i` rounds, 3,000 on new cards) mixed with the chip's ID and the card serial.
+Full layout, including the older v1/v2 formats: [`docs/NFC-FORMAT-SPEC.md`](docs/NFC-FORMAT-SPEC.md)
 
 ---
 
 ## 🗺️ Roadmap
 
 ### ✅ Complete
-- 6 networks (Ethereum, Polygon, Arbitrum, Base, Optimism, BNB)
-- 5 tokens (USDT, USDC, DAI, WBTC + native)
-- NFC card integration with PIN
-- ENS name resolution
-- Transaction history with phishing filter
-- PBKDF2 card encryption (v2) and v2.5.1 security fixes
-- Card generator (offline, v2 format)
+- 6 networks, 4 tokens plus each network's coin, ENS names
+- **v3 cards made in the app**, PIN guarded by the chip (5-try lock), tested on real NTAG215 cards
+- Balances on every network at once
+- Transaction history with spam filter
+- 6 languages
 - API privacy proxy
 
-### 🚧 In Progress
-- **Card format v3**: PIN protected by the NFC chip itself (password + attempt limit), cards written from inside the app
-- iOS app
-- Google Play Store listing
-- Video tutorials
+### 🔜 Next
+- **Move all money off a card** (to your own wallet or a new card, without showing the key)
+- **Optional longer PIN or passphrase** for larger amounts
+- **Secure-element cards** (open-source Keycard) alongside NTAG cards
+- **"Break this card" challenge** at developer events
+- Native-speaker review of the translations
 
-### 🔮 Future
-- Solana network support
-- QR code fallback for non-NFC phones
-- Biometric authentication
-- Multi-sig support
-- Token swap via DEX aggregator
-- Card marketplace
-- DAO governance
+### 🔮 Later
+- NTAG 424 DNA "premium" cards (genuine-card check on every tap)
+- **Village mode**: community payment terminals, spending limits and a village ledger
+- iOS app, Google Play listing
+- Address QR codes for receiving payments (never for spending)
 
 ---
 
 ## 🤝 Contributing
 
-We welcome contributions! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
 - 🐛 **Report bugs** in [Issues](https://github.com/satoshistackalotto/village-wallet/issues)
 - 💡 **Suggest features** in [Discussions](https://github.com/satoshistackalotto/village-wallet/discussions)
-- 🔧 **Submit PRs** — fork, branch, commit, pull request
-- 🌍 **Add translations** — copy the `en` block in TRANSLATIONS and translate
-- ⭐ **Star the repo** — helps with visibility
+- 🔧 **Submit PRs**: fork, branch, commit, pull request (please run the tests)
+- 🌍 **Improve translations**: `TRANSLATIONS` in App.tsx and `src/v3/strings.ts`. Native speakers
+  of Japanese and Greek especially welcome to check the safety messages.
+- 🔐 **Found a security problem?** Report it privately (see below), not in a public issue
+- ⭐ **Star the repo**: it helps others find it
 
 ---
 
@@ -294,7 +364,7 @@ Village Wallet is free and open source. Support development:
 
 - ⭐ **Star this repo**
 - 💬 **Spread the word**
-- 💰 **Donate:** `stems.eth` (Ethereum, Polygon, Arbitrum — same address)
+- 💰 **Donate:** `stems.eth` (Ethereum, Polygon, Arbitrum: same address)
 - 🎁 **[GitHub Sponsors](https://github.com/sponsors/satoshistackalotto)**
 
 ---
@@ -312,13 +382,14 @@ Village Wallet is free and open source. Support development:
 
 ## ⚠️ Disclaimer
 
-Village Wallet is experimental software. Use at your own risk.
+Village Wallet is experimental software. Use at your own risk. It has not had a professional
+security audit.
 
 - Not financial advice
 - No guarantees or warranties
-- You control your keys — we cannot recover lost funds
+- You control your keys: nobody can recover lost funds for you
 - Test with small amounts first
-- Keep your PIN secret and cards physically secure
+- Keep your PIN secret, and your backup key away from the card
 
 This software is provided "as is" under the MIT license.
 
@@ -326,12 +397,11 @@ This software is provided "as is" under the MIT license.
 
 ## 📜 License
 
-[MIT License](LICENSE) — Use commercially, modify, distribute, sublicense. Just include the original license and don't hold us liable.
+[MIT License](LICENSE): use commercially, modify, distribute, sublicense. Just include the
+original license and don't hold us liable.
 
 ---
 
-**Made with ❤️ for the crypto community**
+**Made with ❤️ for village economies everywhere**
 
 [Download](https://github.com/satoshistackalotto/village-wallet/releases/latest) • [Website](https://satoshistackalotto.github.io/village-wallet/website/) • [Discord](https://discord.gg/ew3y3N6hmm) • [Twitter](https://x.com/stack_lotto) • [Donate](https://github.com/sponsors/satoshistackalotto)
-
-**⭐ Star us on GitHub — it helps!**

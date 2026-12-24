@@ -370,7 +370,7 @@
                 <div class="feature-card">
                     <div class="feature-icon">🔒</div>
                     <h3>Your Keys, Your Crypto</h3>
-                    <p>Non-custodial. The private key on the card is encrypted with your PIN. We never hold your keys or your funds.</p>
+                    <p>Non-custodial. The private key lives on the card, encrypted and guarded by the card's chip and your PIN. We never hold your keys or your funds.</p>
                 </div>
                 
                 <div class="feature-card">
@@ -382,13 +382,13 @@
                 <div class="feature-card">
                     <div class="feature-icon">🌐</div>
                     <h3>Multi-Network</h3>
-                    <p>Works on Ethereum, Polygon and Arbitrum. One card address, three networks.</p>
+                    <p>Ethereum, Polygon, Arbitrum, Base, Optimism and BNB Chain, with USDT, USDC, DAI and WBTC. One card address; the app shows the balance on every network at once.</p>
                 </div>
                 
                 <div class="feature-card">
                     <div class="feature-icon">🦊</div>
                     <h3>MetaMask Ready</h3>
-                    <p>Use the decrypt tool with your backup key and PIN to move your wallet into MetaMask or any Ethereum wallet.</p>
+                    <p>The backup key you write down when you make a card works in MetaMask or any Ethereum wallet, so your money is never stuck on a card.</p>
                 </div>
                 
                 <div class="feature-card">
@@ -411,15 +411,16 @@
         <div class="container" style="max-width:820px">
             <h2 class="section-title">Security, honestly</h2>
             <div style="background:#fff8e1;border-left:4px solid #f5a623;border-radius:10px;padding:24px 28px;color:#333;line-height:1.7;text-align:left">
-                <p><strong>Treat a Village Wallet card like cash, not like a bank card.</strong> Keep small amounts on it.</p>
+                <p><strong>Village Wallet cards are pocket-money cards.</strong> Keep amounts on them that you'd carry as cash.</p>
                 <ul style="margin:12px 0 12px 20px">
-                    <li><strong>The PIN is the only lock.</strong> Anyone who can read your card can copy its encrypted data and try PINs on a computer. Even a 6-digit PIN can be found in minutes with ordinary gaming hardware.</li>
-                    <li><strong>The merchant's phone sees your key.</strong> When you pay, the merchant's phone decrypts your key to sign the payment. Only pay at phones you trust, running the official app.</li>
-                    <li><strong>If you lose your card, move your funds straight away</strong> using your backup key and the decrypt tool. Don't assume the PIN will hold.</li>
-                    <li><strong>The app uses a small proxy server</strong> to look up gas prices and transaction history. It never sees your PIN or keys, but it does see which addresses are looked up.</li>
+                    <li><strong>The chip guards the PIN.</strong> Cards made in the app (v3) lock themselves for good after 5 wrong PINs, so a thief gets 5 guesses out of a million. The chip keeps the count, not the app.</li>
+                    <li><strong>A copied card is useless.</strong> Anyone can read the card's address, but the encrypted key can't be read or copied without the PIN.</li>
+                    <li><strong>The merchant's phone handles your key</strong> for the moment it signs your payment. Only pay at phones you trust, running the official app.</li>
+                    <li><strong>A payment recorded over the air at close range</strong> could reveal a 6-digit PIN. That's why the cards are for small amounts; a longer-PIN option is planned.</li>
+                    <li><strong>Older cards (v1/v2) from the old web generator are weaker:</strong> their PIN can be guessed by anyone who copies the card. Move their money to a new card made in the app.</li>
                     <li><strong>No professional audit.</strong> The code is open for anyone to check, but nobody has been paid to audit it.</li>
                 </ul>
-                <p>A stronger card format that uses the NFC chip's own password and locks after 5 wrong tries is being built and tested. See the <a href="https://github.com/satoshistackalotto/village-wallet">GitHub project</a> for progress.</p>
+                <p>Every attack we know of, with numbers and comparisons with bank cards: <a href="https://github.com/satoshistackalotto/village-wallet/blob/main/docs/SECURITY-MODEL.md">the security model</a>.</p>
             </div>
         </div>
     </section>
@@ -431,14 +432,14 @@
             <div class="steps">
                 <div class="step">
                     <div class="step-number">1</div>
-                    <h3>Generate Wallet</h3>
-                    <p>Use the generator (it works offline) to create a wallet protected by a 6-digit PIN</p>
+                    <h3>Get the App</h3>
+                    <p>Install Village Wallet for Android from the official GitHub releases page</p>
                 </div>
                 
                 <div class="step">
                     <div class="step-number">2</div>
-                    <h3>Write to Card</h3>
-                    <p>Write wallet data to any NFC card using NFC Tools or similar app</p>
+                    <h3>Make a Card</h3>
+                    <p>In the app: choose a PIN, write down the backup key, tap a blank NTAG215 card twice. No other apps needed</p>
                 </div>
                 
                 <div class="step">
@@ -466,22 +467,22 @@
                 <a href="https://github.com/satoshistackalotto/village-wallet/releases/latest" class="btn btn-primary">
                     📥 Download for Android
                 </a>
-                <a href="generator.html" class="btn btn-secondary">
-                    🔧 Card Generator Tool
+                <a href="FAQ.html" class="btn btn-secondary">
+                    ❓ Questions &amp; answers
                 </a>
             </div>
             
             <div class="download-info">
                 <h4>What's Included:</h4>
                 <ul>
-                    <li>Mobile app (Android)</li>
-                    <li>Offline wallet generator</li>
+                    <li>Android app: makes cards, checks balances, takes payments</li>
+                    <li>Works with cheap NTAG215/216 NFC cards and stickers</li>
                     <li>Documentation on GitHub</li>
                     <li>Help via GitHub issues</li>
                 </ul>
                 
                 <p style="margin-top: 20px; font-size: 14px; opacity: 0.8;">
-                    iOS version coming soon. Want to help? Check our GitHub!
+                    No iPhone app yet. Want to help build one? Check our GitHub!
                 </p>
             </div>
         </div>
@@ -500,8 +501,7 @@
             <div class="footer-section">
                 <h4>Resources</h4>
                 <ul>
-                    <li><a href="generator.html">Card Generator</a></li>
-                    <li><a href="decrypt.html">Decrypt Tool</a></li>
+                    <li><a href="decrypt.html">Recovery page (old v1/v2 cards)</a></li>
                     <li><a href="FAQ.html">FAQ</a></li>
                     <li><a href="https://github.com/satoshistackalotto/village-wallet/tree/main/docs">Documentation</a></li>
                 </ul>
