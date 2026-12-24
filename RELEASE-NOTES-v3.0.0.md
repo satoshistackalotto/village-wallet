@@ -31,4 +31,4 @@ Install over v2.5.1 (same signing key). Only install from this page. Check the c
 ```
 SHA-256: 6f:71:8e:a9:3e:9d:2b:31:d8:df:b4:15:a6:13:44:a4:4a:e0:2a:19:43:03:15:57:67:e5:06:8b:e3:3a:c6:15
 ```
-APK file SHA-256: `PASTE-THE-SHASUM-RESULT-HERE`
+APK file SHA-256: 78d57f1cf446f7ea0f76521e60014980cbb1cacebd2e907104c3d2022823322f
