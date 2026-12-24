@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>You found a Village Wallet card</title>
+<meta name="description" content="What a Village Wallet NFC card is, how to use it safely, and where to get the app.">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    line-height: 1.6; color: #1a1a1a; background: #f6f5fb;
+  }
+  header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff; text-align: center; padding: 40px 20px 36px;
+  }
+  header .icon { font-size: 56px; line-height: 1; }
+  header h1 { font-size: 28px; margin: 12px 0 6px; line-height: 1.25; }
+  header p { opacity: .92; max-width: 520px; margin: 0 auto; }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 16px 40px; }
+  section {
+    background: #fff; border-radius: 14px; padding: 20px; margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(40, 20, 80, .08);
+  }
+  h2 { font-size: 20px; margin-bottom: 10px; color: #3b2a6b; }
+  p + p, p + ol, p + ul, ol + p, ul + p { margin-top: 10px; }
+  ol, ul { padding-left: 22px; }
+  li + li { margin-top: 6px; }
+  .warn { border-left: 5px solid #e0a100; background: #fff9e6; }
+  .warn h2 { color: #7a5600; }
+  .stop { border-left: 5px solid #d93838; background: #fff1f1; }
+  .stop h2 { color: #8f1d1d; }
+  a { color: #5a3fc0; }
+  .btn {
+    display: block; text-align: center; background: #5a3fc0; color: #fff; text-decoration: none;
+    padding: 14px; border-radius: 10px; font-weight: 600; margin-top: 14px;
+  }
+  code.fp {
+    display: block; margin-top: 8px; padding: 10px; background: #f1eefb; border-radius: 8px;
+    font-size: 12.5px; word-break: break-all; font-family: ui-monospace, Menlo, Consolas, monospace;
+  }
+  footer { text-align: center; color: #6b6680; font-size: 14px; padding: 0 16px 32px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="icon">💳</div>
+  <h1>You found a Village Wallet card</h1>
+  <p>This card is a small crypto wallet you tap on a phone, like a contactless card, for pocket money.</p>
+</header>
+
+<main>
+  <!-- If the project moves to a new home, put a box here saying so, with the new link.
+       Cards can't be changed, so this page is how their holders find the new site. -->
+
+  <section>
+    <h2>What is it?</h2>
+    <p>The chip holds a wallet on the Ethereum family of networks (Ethereum, Arbitrum, Base, Polygon and others).
+      The card's address is public. Its key is locked inside the chip behind a <strong>6-digit PIN</strong>.</p>
+    <p>It's meant for small amounts: gifts, tips, events and community money. It is not a vault for savings.</p>
+  </section>
+
+  <section class="stop">
+    <h2>Never type the PIN into a website</h2>
+    <p>This page never asks for the PIN or a key, and no real website will. Anyone asking for them online
+      is trying to take the money. Only type the PIN in the Village Wallet app, while the card is on the phone.</p>
+  </section>
+
+  <section>
+    <h2>Were you given this card?</h2>
+    <ol>
+      <li>Get the PIN from the person who gave you the card.</li>
+      <li>Install the Village Wallet app (Android, version 3.0 or newer) from the official page below.</li>
+      <li>Open the app and tap the card to see what it holds.</li>
+      <li>Move the money to your own wallet soon. Whoever made the card may still have its backup key.</li>
+    </ol>
+    <a class="btn" href="https://github.com/satoshistackalotto/village-wallet/releases/latest">Get the app (GitHub releases)</a>
+  </section>
+
+  <section class="warn">
+    <h2>Don't guess the PIN</h2>
+    <p>After <strong>5 wrong PINs</strong> the chip locks itself for good, and the card stops working. Then the money
+      can only be reached with the card's backup key, which the person who made the card should have.</p>
+  </section>
+
+  <section>
+    <h2>Found a card that isn't yours?</h2>
+    <p>Without its PIN it can't be spent, so please give it back to its owner or to whoever runs the event.</p>
+  </section>
+
+  <section>
+    <h2>Only install the real app</h2>
+    <p>Install Village Wallet only from the project's GitHub releases page, never from a link someone sends you.
+      The official app is signed with this certificate (SHA-256), shown in the release notes:</p>
+    <code class="fp">6F:71:8E:A9:3E:9D:2B:31:D8:DF:B4:15:A6:13:44:A4:4A:E0:2A:19:43:03:15:57:67:E5:06:8B:E3:3A:C6:15</code>
+  </section>
+
+  <section>
+    <h2>Open source, and honest about limits</h2>
+    <p>All the code is public, so anyone can check what the app does with a card.
+      How the card is protected, and how it could be attacked, is explained in the
+      <a href="https://github.com/satoshistackalotto/village-wallet/blob/main/docs/SECURITY-MODEL.md">security model</a>.</p>
+    <a class="btn" href="https://github.com/satoshistackalotto/village-wallet">See the project on GitHub</a>
+  </section>
+</main>
+
+<footer>Village Wallet: open-source tap-to-pay for local communities.</footer>
+</body>
+</html>
