@@ -82,8 +82,8 @@ android {
         applicationId "com.villagewallet"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 4
-        versionName "2.5.1"
+        versionCode 5
+        versionName "3.0.0"
     }
     signingConfigs {
         debug {
@@ -108,6 +108,10 @@ android {
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
+            // Test builds install as a separate app (com.villagewallet.dev),
+            // so the real release app can stay on the phone.
+            applicationIdSuffix ".dev"
+            versionNameSuffix "-dev"
         }
         release {
             // SECURITY (v2.5.1): release builds are signed ONLY with the private release key.
@@ -116,6 +120,10 @@ android {
             // If the MYAPP_UPLOAD_* properties are missing, Gradle builds an UNSIGNED APK
             // (app-release-unsigned.apk) instead of silently falling back to the debug key.
             signingConfig signingConfigs.release
+            // TEST APP ONLY (VillageWallet-dev): release-mode test builds install as a separate
+            // app, so the real Village Wallet on the phone is never replaced.
+            applicationIdSuffix ".dev"
+            versionNameSuffix "-dev"
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
