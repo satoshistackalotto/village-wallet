@@ -1,5 +1,26 @@
 // ============================================
-// VILLAGE WALLET V2.5.1
+// VILLAGE WALLET V3.0.0
+// ============================================
+// v3.0.0 (Phase 4, Dec 2026): card format v3
+// - Make a card in the app: new wallet or replacement from a backup key.
+//   The PIN is protected by the NTAG215/216 chip itself (password + 5-try
+//   limit; the card locks for good after 5 wrong PINs). See src/v3/.
+// - Paying with a v3 card: second tap; the card is checked to be the same
+//   card before its password is sent.
+// - All cards: the transaction is signed straight after the PIN and the key
+//   is wiped; only the signed transaction waits for "Confirm". The PIN is no
+//   longer kept in memory for the confirmation step (pinCache removed).
+// - PIN box works on Android for old cards (Alert.prompt is iOS-only).
+// - Older v1/v2 cards still work, with a notice to move to a new card.
+// - Tested on real NTAG215 cards (Galaxy S6, Android 7): chip lock after 5 wrong
+//   PINs, FAST_READ, 3,000 PBKDF2 rounds (~3 s on a 2015 phone).
+// - New cards carry a website link first (phones without the app open the card page).
+// - Card Generator links removed: cards are made only in the app.
+// - Payment address set on the Receive screen; network menu with live status.
+// - Every card read uses the "hold the card" box (Cancel, timeout); fixes
+//   "You can only issue one request at a time".
+// - Phone Back button handled on every screen.
+// - v3 text translated (src/v3/strings.ts); missing older keys filled in.
 // ============================================
 // v2.5.1 changes (week 1 of security plan, 18 Dec 2026):
 // - Proxy moved to the live Cloudflare Worker (api.village-wallet.com is down)
@@ -50,11 +71,21 @@ import {
   Linking,
   Animated,
   Dimensions,
+  BackHandler,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Stop, Rect, Path, Text as SvgText } from 'react-native-svg';
 import NfcManager, { NfcTech } from 'react-native-nfc-manager';
 import { ethers } from 'ethers';
 import CryptoJS from 'crypto-js';
+// v3 prototype: developer-only test screen (shown in debug builds only)
+import CardLab from './src/CardLab';
+// v3 card format
+import CreateCardScreen from './src/v3/CreateCardScreen';
+import { usePinPrompt, useCardTap } from './src/v3/ui';
+import { isV3, findTextRecord } from './src/v3/cardV3';
+import { prepareKeys, unlockCard, signAndWipe, CardFlowError, SignInput } from './src/v3/cardFlows';
+import { TapCancelled } from './src/v3/rnTransport';
+import { S, setV3Language, cardErrorText } from './src/v3/strings';
 
 
 // ============================================
@@ -62,6 +93,12 @@ import CryptoJS from 'crypto-js';
 // ============================================
 
 const IS_PRODUCTION = typeof __DEV__ !== 'undefined' ? !__DEV__ : true;
+/**
+ * Card lab in RELEASE builds: only for measuring speed in the separate test app
+ * (VillageWallet-dev, com.villagewallet.dev). MUST be false in the real app's App.tsx.
+ */
+const CARD_LAB_IN_RELEASE = false;
+const SHOW_CARD_LAB = __DEV__ || CARD_LAB_IN_RELEASE;
 
 const secureLog = {
   info: (...args: any[]) => { if (!IS_PRODUCTION) console.log(...args); },
@@ -146,7 +183,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: 'Current Address:',
     saveAddress: '💾 Save Address',
     scanCard: '📱 Scan NFC Card to Set Address',
-    version: 'Village Wallet v2.5.1',
+    version: 'Village Wallet v3.0.0',
     transactionsWorking: '✅ Transactions: Working',
     cheaperGas: '✅ Gas + Stablecoin Fixes',
     multiNetwork: '🌐 Multi-Network • Multi-Token',
@@ -274,7 +311,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: '現在のアドレス：',
     saveAddress: '💾 アドレスを保存',
     scanCard: '📱 NFCカードをスキャンしてアドレスを設定',
-    version: 'ビレッジウォレット v2.5.1 - 多言語',
+    version: 'ビレッジウォレット v3.0.0 - 多言語',
     pinFixed: '✅ PIN検証：修正済み',
     transactionsWorking: '✅ トランザクション：動作中',
     cheaperGas: '✅ ガス料金66〜80％削減',
@@ -332,6 +369,47 @@ const TRANSLATIONS: Record<string, any> = {
     gasPrice: 'ガス価格',
     nfcTimeout: 'NFCスキャンがタイムアウトしました。もう一度お試しください。',
     readingCard: 'カードを読み取り中...',
+    // v3.0: keys that were only in English before
+    transactionHistory: '📜 取引履歴',
+    viewHistory: '取引履歴を表示',
+    historyFeature: '📜 取引履歴',
+    confirmTransaction: '取引を確認',
+    reviewYourTransaction: '取引内容をご確認ください',
+    recipientAddress: '受取人アドレス',
+    from: '送信元',
+    gasPriceEstimate: 'ガス代の見積もり',
+    warningHighFee: '⚠️ ネットワーク手数料が高くなっています。これはネットワークの見積もりです。',
+    loadingHistory: '取引履歴を読み込んでいます...',
+    allTransactions: 'すべて',
+    nativeTransactions: 'ネイティブ',
+    tokenTransactions: 'トークン',
+    historyError: '履歴エラー',
+    refreshHistory: '更新',
+    noTransactions: '取引なし',
+    noTransactionsFound: 'このアドレスの取引は見つかりませんでした：',
+    sent: '送信',
+    received: '受信',
+    failed: '失敗',
+    to: '宛先',
+    value: '金額',
+    gas: 'ガス',
+    txHash: '取引ハッシュ',
+    blockNumber: 'ブロック',
+    page: 'ページ',
+    previous: '前へ',
+    next: '次へ',
+    processingTransaction: '取引を処理しています',
+    pleaseWait: 'お待ちください...',
+    broadcasting: '送信中',
+    transactionDetails: '取引の詳細',
+    timestamp: '日時',
+    confirmations: '承認数',
+    status: '状態',
+    viewOnExplorer: 'エクスプローラーで表示',
+    noTransactionsDesc: 'このネットワークでは、このカードの取引は見つかりませんでした。',
+    previousPage: '← 前へ',
+    nextPage: '次へ →',
+    of: '/',
   },
   fr: {
     name: 'Français',
@@ -372,7 +450,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: 'Adresse actuelle:',
     saveAddress: '💾 Enregistrer l\'adresse',
     scanCard: '📱 Scanner la carte NFC pour définir l\'adresse',
-    version: 'Village Wallet v2.5.1 - Multilingue',
+    version: 'Village Wallet v3.0.0 - Multilingue',
     pinFixed: '✅ Validation PIN: Corrigée',
     transactionsWorking: '✅ Transactions: Fonctionnent',
     cheaperGas: '✅ Frais de gaz 66-80% moins chers',
@@ -430,6 +508,47 @@ const TRANSLATIONS: Record<string, any> = {
     gasPrice: 'Prix du gas',
     nfcTimeout: 'Le scan NFC a expiré. Veuillez réessayer.',
     readingCard: 'Lecture de la carte...',
+    // v3.0: keys that were only in English before
+    transactionHistory: '📜 Historique des transactions',
+    viewHistory: 'Voir l\'historique des transactions',
+    historyFeature: '📜 Historique des transactions',
+    confirmTransaction: 'Confirmer la transaction',
+    reviewYourTransaction: 'Vérifiez votre transaction',
+    recipientAddress: 'Adresse du destinataire',
+    from: 'De',
+    gasPriceEstimate: 'Estimation du prix du gas',
+    warningHighFee: '⚠️ Frais de réseau élevés. Il s\'agit d\'une estimation du réseau.',
+    loadingHistory: 'Chargement de l\'historique...',
+    allTransactions: 'Toutes',
+    nativeTransactions: 'Natives',
+    tokenTransactions: 'Jetons',
+    historyError: 'Erreur d\'historique',
+    refreshHistory: 'Actualiser',
+    noTransactions: 'Aucune transaction',
+    noTransactionsFound: 'Aucune transaction trouvée pour cette adresse sur',
+    sent: 'Envoyé',
+    received: 'Reçu',
+    failed: 'Échec',
+    to: 'À',
+    value: 'Montant',
+    gas: 'Gas',
+    txHash: 'Hash de la transaction',
+    blockNumber: 'Bloc',
+    page: 'Page',
+    previous: 'Précédent',
+    next: 'Suivant',
+    processingTransaction: 'Traitement de la transaction',
+    pleaseWait: 'Veuillez patienter...',
+    broadcasting: 'Diffusion',
+    transactionDetails: 'Détails de la transaction',
+    timestamp: 'Heure',
+    confirmations: 'Confirmations',
+    status: 'Statut',
+    viewOnExplorer: 'Voir dans l\'explorateur',
+    noTransactionsDesc: 'Aucune transaction trouvée pour cette carte sur ce réseau.',
+    previousPage: '← Précédent',
+    nextPage: 'Suivant →',
+    of: 'sur',
   },
   de: {
     name: 'Deutsch',
@@ -470,7 +589,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: 'Aktuelle Adresse:',
     saveAddress: '💾 Adresse speichern',
     scanCard: '📱 NFC-Karte scannen, um Adresse festzulegen',
-    version: 'Village Wallet v2.5.1 - Mehrsprachig',
+    version: 'Village Wallet v3.0.0 - Mehrsprachig',
     pinFixed: '✅ PIN-Validierung: Behoben',
     transactionsWorking: '✅ Transaktionen: Funktionieren',
     cheaperGas: '✅ 66-80% günstigere Gasgebühren',
@@ -528,6 +647,47 @@ const TRANSLATIONS: Record<string, any> = {
     gasPrice: 'Gaspreis',
     nfcTimeout: 'NFC-Scan ist abgelaufen. Bitte versuchen Sie es erneut.',
     readingCard: 'Karte wird gelesen...',
+    // v3.0: keys that were only in English before
+    transactionHistory: '📜 Transaktionsverlauf',
+    viewHistory: 'Transaktionsverlauf anzeigen',
+    historyFeature: '📜 Transaktionsverlauf',
+    confirmTransaction: 'Transaktion bestätigen',
+    reviewYourTransaction: 'Überprüfen Sie Ihre Transaktion',
+    recipientAddress: 'Empfängeradresse',
+    from: 'Von',
+    gasPriceEstimate: 'Geschätzter Gaspreis',
+    warningHighFee: '⚠️ Hohe Netzwerkgebühren. Dies ist eine Schätzung des Netzwerks.',
+    loadingHistory: 'Transaktionsverlauf wird geladen...',
+    allTransactions: 'Alle',
+    nativeTransactions: 'Nativ',
+    tokenTransactions: 'Token',
+    historyError: 'Fehler beim Verlauf',
+    refreshHistory: 'Aktualisieren',
+    noTransactions: 'Keine Transaktionen',
+    noTransactionsFound: 'Keine Transaktionen für diese Adresse gefunden auf',
+    sent: 'Gesendet',
+    received: 'Empfangen',
+    failed: 'Fehlgeschlagen',
+    to: 'An',
+    value: 'Betrag',
+    gas: 'Gas',
+    txHash: 'Transaktions-Hash',
+    blockNumber: 'Block',
+    page: 'Seite',
+    previous: 'Zurück',
+    next: 'Weiter',
+    processingTransaction: 'Transaktion wird verarbeitet',
+    pleaseWait: 'Bitte warten...',
+    broadcasting: 'Wird gesendet',
+    transactionDetails: 'Transaktionsdetails',
+    timestamp: 'Zeit',
+    confirmations: 'Bestätigungen',
+    status: 'Status',
+    viewOnExplorer: 'Im Explorer ansehen',
+    noTransactionsDesc: 'Für diese Karte wurden in diesem Netzwerk keine Transaktionen gefunden.',
+    previousPage: '← Zurück',
+    nextPage: 'Weiter →',
+    of: 'von',
   },
   es: {
     name: 'Español',
@@ -568,7 +728,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: 'Dirección actual:',
     saveAddress: '💾 Guardar dirección',
     scanCard: '📱 Escanear tarjeta NFC para establecer dirección',
-    version: 'Village Wallet v2.5.1 - Multilingüe',
+    version: 'Village Wallet v3.0.0 - Multilingüe',
     pinFixed: '✅ Validación PIN: Corregida',
     transactionsWorking: '✅ Transacciones: Funcionando',
     cheaperGas: '✅ Tarifas de gas 66-80% más baratas',
@@ -626,6 +786,47 @@ const TRANSLATIONS: Record<string, any> = {
     gasPrice: 'Precio del gas',
     nfcTimeout: 'El escaneo NFC ha expirado. Por favor intente de nuevo.',
     readingCard: 'Leyendo tarjeta...',
+    // v3.0: keys that were only in English before
+    transactionHistory: '📜 Historial de transacciones',
+    viewHistory: 'Ver historial de transacciones',
+    historyFeature: '📜 Historial de transacciones',
+    confirmTransaction: 'Confirmar transacción',
+    reviewYourTransaction: 'Revise su transacción',
+    recipientAddress: 'Dirección del destinatario',
+    from: 'De',
+    gasPriceEstimate: 'Precio estimado del gas',
+    warningHighFee: '⚠️ Comisiones de red altas. Es una estimación de la red.',
+    loadingHistory: 'Cargando historial de transacciones...',
+    allTransactions: 'Todas',
+    nativeTransactions: 'Nativas',
+    tokenTransactions: 'Tokens',
+    historyError: 'Error de historial',
+    refreshHistory: 'Actualizar',
+    noTransactions: 'Sin transacciones',
+    noTransactionsFound: 'No se encontraron transacciones para esta dirección en',
+    sent: 'Enviado',
+    received: 'Recibido',
+    failed: 'Fallido',
+    to: 'Para',
+    value: 'Importe',
+    gas: 'Gas',
+    txHash: 'Hash de la transacción',
+    blockNumber: 'Bloque',
+    page: 'Página',
+    previous: 'Anterior',
+    next: 'Siguiente',
+    processingTransaction: 'Procesando transacción',
+    pleaseWait: 'Espere, por favor...',
+    broadcasting: 'Enviando a la red',
+    transactionDetails: 'Detalles de la transacción',
+    timestamp: 'Hora',
+    confirmations: 'Confirmaciones',
+    status: 'Estado',
+    viewOnExplorer: 'Ver en el explorador',
+    noTransactionsDesc: 'No se encontraron transacciones de esta tarjeta en esta red.',
+    previousPage: '← Anterior',
+    nextPage: 'Siguiente →',
+    of: 'de',
   },
   el: {
     name: 'Ελληνικά',
@@ -666,7 +867,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: 'Τρέχουσα διεύθυνση:',
     saveAddress: '💾 Αποθήκευση διεύθυνσης',
     scanCard: '📱 Σάρωση κάρτας NFC για ορισμό διεύθυνσης',
-    version: 'Village Wallet v2.5.1 - Πολυγλωσσικό',
+    version: 'Village Wallet v3.0.0 - Πολυγλωσσικό',
     pinFixed: '✅ Επικύρωση PIN: Διορθωμένη',
     transactionsWorking: '✅ Συναλλαγές: Λειτουργούν',
     cheaperGas: '✅ Τέλη gas 66-80% φθηνότερα',
@@ -724,6 +925,47 @@ const TRANSLATIONS: Record<string, any> = {
     gasPrice: 'Τιμή Gas',
     nfcTimeout: 'Το σάρωμα NFC έληξε. Παρακαλώ δοκιμάστε ξανά.',
     readingCard: 'Ανάγνωση κάρτας...',
+    // v3.0: keys that were only in English before
+    transactionHistory: '📜 Ιστορικό συναλλαγών',
+    viewHistory: 'Προβολή ιστορικού συναλλαγών',
+    historyFeature: '📜 Ιστορικό συναλλαγών',
+    confirmTransaction: 'Επιβεβαίωση συναλλαγής',
+    reviewYourTransaction: 'Ελέγξτε τη συναλλαγή σας',
+    recipientAddress: 'Διεύθυνση παραλήπτη',
+    from: 'Από',
+    gasPriceEstimate: 'Εκτίμηση τιμής Gas',
+    warningHighFee: '⚠️ Υψηλά τέλη δικτύου. Πρόκειται για εκτίμηση του δικτύου.',
+    loadingHistory: 'Φόρτωση ιστορικού συναλλαγών...',
+    allTransactions: 'Όλες',
+    nativeTransactions: 'Εγγενείς',
+    tokenTransactions: 'Tokens',
+    historyError: 'Σφάλμα ιστορικού',
+    refreshHistory: 'Ανανέωση',
+    noTransactions: 'Καμία συναλλαγή',
+    noTransactionsFound: 'Δεν βρέθηκαν συναλλαγές για αυτή τη διεύθυνση στο',
+    sent: 'Εστάλη',
+    received: 'Ελήφθη',
+    failed: 'Απέτυχε',
+    to: 'Προς',
+    value: 'Ποσό',
+    gas: 'Gas',
+    txHash: 'Hash συναλλαγής',
+    blockNumber: 'Μπλοκ',
+    page: 'Σελίδα',
+    previous: 'Προηγούμενη',
+    next: 'Επόμενη',
+    processingTransaction: 'Επεξεργασία συναλλαγής',
+    pleaseWait: 'Παρακαλώ περιμένετε...',
+    broadcasting: 'Αποστολή στο δίκτυο',
+    transactionDetails: 'Λεπτομέρειες συναλλαγής',
+    timestamp: 'Ώρα',
+    confirmations: 'Επιβεβαιώσεις',
+    status: 'Κατάσταση',
+    viewOnExplorer: 'Προβολή στον explorer',
+    noTransactionsDesc: 'Δεν βρέθηκαν συναλλαγές για αυτή την κάρτα σε αυτό το δίκτυο.',
+    previousPage: '← Προηγούμενη',
+    nextPage: 'Επόμενη →',
+    of: 'από',
   },
 };
 
@@ -911,11 +1153,27 @@ const ERC20_ABI = [
   'function symbol() view returns (string)',
 ];
 
+/**
+ * A token's decimals, read from the token contract and cached. The same token can use different
+ * decimals on different networks (USDT and USDC have 6 on most networks but 18 on BNB Chain), so a
+ * fixed number per token would send the wrong amount. Refuses rather than guesses.
+ */
+const decimalsCache: Record<string, number> = {};
+async function tokenDecimals(provider: ethers.providers.Provider, networkKey: string, tokenKey: string): Promise<number> {
+  const key = `${networkKey}:${tokenKey}`;
+  if (decimalsCache[key] !== undefined) return decimalsCache[key];
+  const address = TOKENS[tokenKey]?.addresses?.[networkKey];
+  if (!address) throw new Error('Token not available on this network');
+  const d = Number(await new ethers.Contract(address, ERC20_ABI, provider).decimals());
+  if (!Number.isInteger(d) || d < 0 || d > 36) throw new Error('Could not check this token (bad decimals)');
+  decimalsCache[key] = d;
+  return d;
+}
+
 const CONFIG = {
   MIN_TRANSACTION: 0.000001,
   RPC_TIMEOUT: 5000,
   // Hosted on GitHub Pages under the project's own GitHub account (cannot lapse like a domain).
-  CARD_GENERATOR_URL: 'https://satoshistackalotto.github.io/village-wallet/website/generator.html',
   // Privacy proxy (Cloudflare Worker). Live as of 18 Dec 2026.
   API_PROXY_URL: 'https://village-wallet-api.villagewallet.workers.dev',
   ETHERSCAN_API_KEY: '',
@@ -938,6 +1196,10 @@ interface GasEstimateResult {
   actualCostEstimate?: ethers.BigNumber;
 }
 
+/** One coin or token held on one network; priceKey 'usd' means a stablecoin counted at $1. */
+interface BalanceItem { symbol: string; amount: string; priceKey: string }
+interface NetBalance { status: 'checking' | 'ok' | 'error'; items: BalanceItem[] }
+
 interface TransactionPreviewData {
   to: string;
   toENS?: string;
@@ -951,7 +1213,8 @@ interface TransactionPreviewData {
   totalCost: string;
   totalCostUSD: string;
   network: string;
-  tokenSymbol: string;
+  tokenSymbol: string;   // the network's coin (the fee is paid in it)
+  amountSymbol?: string; // what is being paid, when it's a token (USDT, USDC…)
   strategy: string;
 }
 
@@ -1225,7 +1488,7 @@ const TransactionPreviewModal = ({
 
                 <View style={[styles.detailRow, styles.highlightRow]}>
                   <Text style={styles.detailLabel}>{t.amount}</Text>
-                  <Text style={styles.detailValueHighlight}>{data.amount} {data.tokenSymbol}</Text>
+                  <Text style={styles.detailValueHighlight}>{data.amount} {data.amountSymbol || data.tokenSymbol}</Text>
                   <Text style={styles.detailSubValue}>${data.amountUSD}</Text>
                 </View>
 
@@ -1250,7 +1513,11 @@ const TransactionPreviewModal = ({
 
                 <View style={[styles.detailRow, styles.highlightRow]}>
                   <Text style={styles.detailLabel}>{t.totalCost}</Text>
-                  <Text style={styles.detailValueLarge}>{data.totalCost} {data.tokenSymbol}</Text>
+                  <Text style={styles.detailValueLarge}>
+                    {data.amountSymbol && data.amountSymbol !== data.tokenSymbol
+                      ? `${data.amount} ${data.amountSymbol} + ${data.totalGas} ${data.tokenSymbol}`
+                      : `${data.totalCost} ${data.tokenSymbol}`}
+                  </Text>
                   <Text style={styles.detailSubValue}>${data.totalCostUSD}</Text>
                 </View>
 
@@ -1479,6 +1746,11 @@ export default function VillageWallet() {
   const [loadingButton, setLoadingButton] = useState<string | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [selectedNetwork, setSelectedNetwork] = useState('ethereum');
+  // Network menu (tap the network badge) and each network's connection status
+  const [networkMenuOpen, setNetworkMenuOpen] = useState(false);
+  const [netStatus, setNetStatus] = useState<Record<string, 'checking' | 'ok' | 'down'>>({});
+  // Receive screen: editing where payments go
+  const [editingMerchant, setEditingMerchant] = useState(false);
   const [selectedToken, setSelectedToken] = useState('native');
   const [merchantAddress, setMerchantAddress] = useState('');
   const [merchantDisplayName, setMerchantDisplayName] = useState('');
@@ -1486,7 +1758,9 @@ export default function VillageWallet() {
   const [amount, setAmount] = useState('');
   const [pin, setPin] = useState('');
   const [cardData, setCardData] = useState<any>(null);
-  const [balance, setBalance] = useState('');
+  /** Balances of the tapped card on every network (Check Balance). */
+  const [netBalances, setNetBalances] = useState<Record<string, NetBalance>>({});
+  const balanceRun = useRef(0);
   const [prices, setPrices] = useState<Record<string, number>>({});
   const [priceLoading, setPriceLoading] = useState(false);
   const [priceSource, setPriceSource] = useState<string>('');
@@ -1513,10 +1787,51 @@ export default function VillageWallet() {
 
   // v2.5.1: fall back to English for any text a language is missing
   const t = { ...TRANSLATIONS.en, ...TRANSLATIONS[language] };
+  setV3Language(language); // text for the v3 screens and card messages
+  const s3 = S();
+
+  // v3: Android-safe PIN box and the "hold the card on the phone" overlay
+  const { askPin, element: pinPromptElement } = usePinPrompt();
+  const { tap, readTag, element: cardTapElement } = useCardTap();
+
+  /**
+   * The phone's Back button (and the edge-swipe "back" gesture on newer Android) does what the
+   * screen's own Back/Cancel button does. Without this, Back closed the app from every screen.
+   * On Home it still closes the app, as Android users expect. Overlays (PIN box, "hold the
+   * card", payment preview) handle Back themselves.
+   */
+  useEffect(() => {
+    const onBack = () => {
+      if (networkMenuOpen) { setNetworkMenuOpen(false); return true; }
+      switch (screen) {
+        case 'home':
+          return false;
+        case 'create':
+          return false; // the make-a-card screen handles its own steps
+        case 'payment':
+          if (loading) return true; // a payment is being processed: stay put
+          setScreen('receive');
+          setPin('');
+          return true;
+        case 'receive':
+          if (editingMerchant && merchantAddress) { setEditingMerchant(false); return true; }
+          setScreen('home');
+          return true;
+        case 'cardlab':
+          setScreen('settings');
+          return true;
+        default:
+          setScreen('home');
+          return true;
+      }
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBack);
+    return () => sub.remove();
+  }, [screen, networkMenuOpen, editingMerchant, merchantAddress, loading]);
 
   useEffect(() => {
     NfcManager.start().catch(() => {
-      Alert.alert('NFC Error', 'NFC not available on this device');
+      Alert.alert(S().nfcErrorTitle, S().nfcNotAvailable);
     });
     checkNetworkConnection();
     fetchPrices();
@@ -1538,8 +1853,11 @@ export default function VillageWallet() {
     checkNetworkConnection();
   }, [selectedNetwork]);
 
-  const getProvider = async (): Promise<ethers.providers.JsonRpcProvider> => {
-    const network = NETWORKS[selectedNetwork];
+  const getProvider = async (): Promise<ethers.providers.JsonRpcProvider> => getProviderFor(selectedNetwork);
+
+  /** First working RPC for a network, checked for the right chain ID (anti-spoofing). */
+  const getProviderFor = async (networkKey: string): Promise<ethers.providers.JsonRpcProvider> => {
+    const network = NETWORKS[networkKey];
     const rpcs = [
       network.rpc,
       network.fallbackRpc,
@@ -1576,9 +1894,25 @@ export default function VillageWallet() {
       const provider = await getProvider();
       await provider.getBlockNumber();
       setIsConnected(true);
+      setNetStatus((s) => ({ ...s, [selectedNetwork]: 'ok' }));
     } catch {
       setIsConnected(false);
+      setNetStatus((s) => ({ ...s, [selectedNetwork]: 'down' }));
     }
+  };
+
+  /** Check every network at once (for the network menu). */
+  const checkAllNetworks = () => {
+    Object.keys(NETWORKS).forEach(async (key) => {
+      setNetStatus((s) => ({ ...s, [key]: 'checking' }));
+      try {
+        const provider = await getProviderFor(key);
+        await provider.getBlockNumber();
+        setNetStatus((s) => ({ ...s, [key]: 'ok' }));
+      } catch {
+        setNetStatus((s) => ({ ...s, [key]: 'down' }));
+      }
+    });
   };
 
   // ============================================
@@ -1672,7 +2006,8 @@ export default function VillageWallet() {
 
   const fetchPrices = async () => {
     setPriceLoading(true);
-    const pairs = ['ETH-USD', 'MATIC-USD', 'BNB-USD', 'BTC-USD'];
+    // POL-USD: Polygon's coin was renamed from MATIC to POL; whichever answers is used.
+    const pairs = ['ETH-USD', 'MATIC-USD', 'POL-USD', 'BNB-USD', 'BTC-USD'];
     const newPrices: Record<string, number> = {};
     for (const pair of pairs) {
       try {
@@ -1681,7 +2016,7 @@ export default function VillageWallet() {
         const data = await response.json();
         const price = parseFloat(data.data.amount);
         if (pair === 'ETH-USD') newPrices['ethereum'] = price;
-        if (pair === 'MATIC-USD') newPrices['matic-network'] = price;
+        if (pair === 'MATIC-USD' || (pair === 'POL-USD' && !newPrices['matic-network'])) newPrices['matic-network'] = price;
         if (pair === 'BNB-USD') newPrices['binancecoin'] = price;
         if (pair === 'BTC-USD') newPrices['wrapped-bitcoin'] = price;
       } catch {
@@ -1710,143 +2045,140 @@ export default function VillageWallet() {
     return (amountNum * price).toFixed(2);
   };
 
-  const readNFCCard = async () => {
+  /** Old cards without a stored address: decrypt once to work out the address, then wipe. */
+  const addressFromOldCard = (card: any, pinInput: string): string => {
+    const privateKey = decryptPrivateKey(card.encPrivKey || card.ekey, pinInput, card.serial);
+    const bytes = ethers.utils.arrayify(privateKey);
     try {
-      if (nfcTimeoutRef.current) {
-        clearTimeout(nfcTimeoutRef.current);
-      }
-
-      const timeoutPromise = new Promise((_, reject) => {
-        nfcTimeoutRef.current = setTimeout(() => {
-          NfcManager.cancelTechnologyRequest().catch(() => {});
-          reject(new Error(t.nfcTimeout || 'NFC scan timed out'));
-        }, 15000);
-      });
-
-      const readPromise = (async () => {
-        await NfcManager.requestTechnology(NfcTech.Ndef);
-        const tag = await NfcManager.getTag();
-        
-        if (!tag?.ndefMessage?.[0]?.payload) {
-          throw new Error('No data found on card');
-        }
-
-        // v2.5.1: decode the NDEF text record properly (language-code length + UTF-8/16).
-        // The old code assumed a 2-letter language code and decoded bytes one by one,
-        // which garbled non-ASCII text such as "£" or emoji in ENS names.
-        const bytes = tag.ndefMessage[0].payload;
-        const text = decodeNdefText(bytes);
-        
-        try {
-          const walletData = JSON.parse(text);
-          await NfcManager.cancelTechnologyRequest();
-          if (nfcTimeoutRef.current) {
-            clearTimeout(nfcTimeoutRef.current);
-          }
-          return walletData;
-        } catch {
-          const [encPrivKey, ensName] = text.split('|');
-          const serial = tag.id || 'UNKNOWN';
-          await NfcManager.cancelTechnologyRequest();
-          if (nfcTimeoutRef.current) {
-            clearTimeout(nfcTimeoutRef.current);
-          }
-          return { 
-            encPrivKey, 
-            ens: ensName || null, 
-            serial, 
-            addr: null 
-          };
-        }
-      })();
-
-      return await Promise.race([readPromise, timeoutPromise]);
-    } catch (error: any) {
-      await NfcManager.cancelTechnologyRequest();
-      if (nfcTimeoutRef.current) {
-        clearTimeout(nfcTimeoutRef.current);
-      }
-      throw error;
+      return ethers.utils.computeAddress(bytes);
+    } finally {
+      bytes.fill(0);
     }
   };
 
-  const getAllTokenBalances = async (address: string) => {
-    const provider = await getProvider();
-    const balances: Record<string, string> = {};
-    const nativeBal = await provider.getBalance(address);
-    balances['native'] = ethers.utils.formatEther(nativeBal);
-    for (const [tokenKey, token] of Object.entries(TOKENS)) {
-      if (tokenKey === 'native') continue;
-      const tokenAddress = (token as any).addresses[selectedNetwork];
-      if (!tokenAddress) continue;
-      try {
-        const contract = new ethers.Contract(tokenAddress, ERC20_ABI, provider);
-        const bal = await contract.balanceOf(address);
-        balances[tokenKey] = ethers.utils.formatUnits(bal, (token as any).decimals);
-      } catch (error) {
-        balances[tokenKey] = '0';
-      }
+  /**
+   * Read a wallet card (any version) with the "hold the card" overlay: it has Cancel, a
+   * timeout, and always closes the NFC session, so leaving a read half-done can't block the next one.
+   */
+  const readNFCCard = async (message: string) => {
+    const tag = await readTag(message, 30000);
+    // v3 cards may carry a website link first: the wallet data is the Text record
+    const walletRecord: any = findTextRecord(tag.ndefMessage as any) || tag.ndefMessage?.[0];
+    if (!walletRecord?.payload) {
+      throw new Error('No data found on card');
     }
-    return balances;
+
+    // v2.5.1: decode the NDEF text record properly (language-code length + UTF-8/16).
+    // The old code assumed a 2-letter language code and decoded bytes one by one,
+    // which garbled non-ASCII text such as "£" or emoji in ENS names.
+    const text = decodeNdefText(walletRecord.payload);
+
+    try {
+      const walletData = JSON.parse(text);
+      // v3: the chip ID is part of the card's key derivation; keep it with the card data
+      if (walletData && typeof walletData === 'object') walletData._uid = tag.id || null;
+      return walletData;
+    } catch {
+      const [encPrivKey, ensName] = text.split('|');
+      return {
+        encPrivKey,
+        ens: ensName || null,
+        serial: tag.id || 'UNKNOWN',
+        addr: null,
+      };
+    }
+  };
+
+  /**
+   * One network's balances for an address: its own coin plus every token the app knows there.
+   * Only what isn't zero is returned. Gives up after 20 s, so one slow network can't hold up the rest.
+   */
+  const checkNetworkBalances = async (networkKey: string, address: string): Promise<BalanceItem[]> => {
+    const work = (async () => {
+      const network = NETWORKS[networkKey];
+      const provider = await getProviderFor(networkKey);
+      const items: BalanceItem[] = [];
+      const native = await provider.getBalance(address);
+      if (!native.isZero()) {
+        items.push({ symbol: network.symbol, amount: ethers.utils.formatEther(native), priceKey: network.coingeckoId });
+      }
+      const tokens = Object.entries(TOKENS).filter(([key, tk]) => key !== 'native' && (tk as any).addresses?.[networkKey]);
+      const found = await Promise.all(tokens.map(async ([key, tk]: [string, any]) => {
+        const bal = await new ethers.Contract(tk.addresses[networkKey], ERC20_ABI, provider).balanceOf(address);
+        if (bal.isZero()) return null;
+        const decimals = await tokenDecimals(provider, networkKey, key);
+        const stable = ['USDT', 'USDC', 'DAI'].includes(tk.symbol);
+        return { symbol: tk.symbol, amount: ethers.utils.formatUnits(bal, decimals), priceKey: stable ? 'usd' : tk.coingeckoId };
+      }));
+      for (const f of found) if (f) items.push(f);
+      return items;
+    })();
+    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 20000));
+    return Promise.race([work, timeout]);
+  };
+
+  /** Check every network at once; each one shows up as soon as it answers. */
+  const startBalanceCheck = (address: string, only?: string[]) => {
+    const run = ++balanceRun.current;
+    const keys = only || Object.keys(NETWORKS);
+    setNetBalances((prev) => {
+      const next = only ? { ...prev } : {};
+      for (const k of keys) next[k] = { status: 'checking', items: [] };
+      return next;
+    });
+    keys.forEach(async (key) => {
+      let result: NetBalance;
+      try {
+        result = { status: 'ok', items: await checkNetworkBalances(key, address) };
+      } catch {
+        result = { status: 'error', items: [] };
+      }
+      if (balanceRun.current === run) setNetBalances((prev) => ({ ...prev, [key]: result }));
+    });
   };
 
   const checkBalance = async () => {
     try {
       setLoading(true);
       setLoadingButton('balance');
-      const card = await readNFCCard();
+      const card = await readNFCCard(s3.tapToCheckBalance);
       if (!card.addr) {
-        setLoading(false); 
+        // Very old cards don't store their address: the PIN is needed to work it out.
+        setLoading(false);
         setLoadingButton(null);
-        Alert.alert(t.pinRequired, t.enterPinPrompt, [
-          { text: t.cancel, style: 'cancel' },
-          { text: t.ok, onPress: () => {
-            Alert.prompt(t.enterPin, t.enterPinDigits, [
-              { text: t.cancel, style: 'cancel' },
-              { text: t.ok, onPress: async (pinInput) => {
-                try {
-                  setLoading(true); 
-                  setLoadingButton('balance');
-                  const privateKey = decryptPrivateKey(card.encPrivKey || card.ekey, pinInput || '', card.serial);
-                  // SECURITY: Use SecureKeyHandler to derive address, then immediately clear
-                  secureKeyHandler.current.setKey(privateKey);
-                  const tempWallet = new ethers.Wallet(secureKeyHandler.current.getKey());
-                  card.addr = tempWallet.address;
-                  secureKeyHandler.current.clearKey();
-                  setCardData(card);
-                  const balances = await getAllTokenBalances(card.addr);
-                  setBalance(JSON.stringify(balances));
-                  setScreen('balance');
-                  setLoading(false);
-                  setLoadingButton(null);
-                } catch (error: any) {
-                  secureKeyHandler.current.clearKey();
-                  setLoading(false);
-                  setLoadingButton(null);
-                  Alert.alert(t.error, error.message);
-                }
-              }}
-            ], 'secure-text');
-          }}
-        ]);
+        const pinInput = await askPin(t.enterPin, t.enterPinPrompt, 6);
+        if (!pinInput) return;
+        try {
+          setLoading(true);
+          setLoadingButton('balance');
+          card.addr = addressFromOldCard(card, pinInput);
+          setCardData(card);
+          startBalanceCheck(card.addr);
+          setScreen('balance');
+        } catch (error: any) {
+          Alert.alert(t.error, error.message);
+        } finally {
+          setLoading(false);
+          setLoadingButton(null);
+        }
         return;
       }
       setCardData(card);  // FIX v2.4.23: Save card data for transaction history
-      const balances = await getAllTokenBalances(card.addr);
-      setBalance(JSON.stringify(balances));
+      startBalanceCheck(card.addr); // every network, shown as each one answers
       setScreen('balance');
       setLoading(false);
       setLoadingButton(null);
     } catch (error: any) {
       setLoading(false);
       setLoadingButton(null);
-      Alert.alert(t.error, error.message);
+      if (!(error instanceof TapCancelled)) Alert.alert(t.error, error.message);
     }
   };
 
   const handleReceivePayment = async () => {
     if (!merchantAddress) {
-      Alert.alert(t.setupRequired, t.setAddressFirst, [{ text: t.goToSettings, onPress: () => setScreen('settings') }]);
+      setEditingMerchant(true);
+      Alert.alert(t.setupRequired, s3.enterPaymentAddressFirst(String(t.paymentsGoTo).replace(/:\s*$/, '')));
       return;
     }
     if (!amount || parseFloat(amount) < CONFIG.MIN_TRANSACTION) {
@@ -1863,15 +2195,15 @@ export default function VillageWallet() {
   const initiatePayment = async () => {
     try {
       setLoading(true);
-      const customerCard = await readNFCCard();
+      const customerCard = await readNFCCard(t.askCustomerTap);
       setLoading(false);
       setCardData(customerCard);
       setScreen('payment');
-      const displayInfo = customerCard.ens ? `${customerCard.ens}\n${customerCard.addr ? `${customerCard.addr.slice(0, 6)}...${customerCard.addr.slice(-5)}` : 'Address hidden'}` : `${customerCard.addr ? `${customerCard.addr.slice(0, 6)}...${customerCard.addr.slice(-5)}` : customerCard.serial}`;
+      const displayInfo = customerCard.ens ? `${customerCard.ens}\n${customerCard.addr ? `${customerCard.addr.slice(0, 6)}...${customerCard.addr.slice(-5)}` : s3.addressHidden}` : `${customerCard.addr ? `${customerCard.addr.slice(0, 6)}...${customerCard.addr.slice(-5)}` : customerCard.serial}`;
       Alert.alert(t.cardDetected, `${t.card}: ${customerCard.serial}\n${displayInfo}\n\n${t.askCustomerPin}`);
     } catch (error: any) {
       setLoading(false);
-      Alert.alert(t.error, error.message);
+      if (!(error instanceof TapCancelled)) Alert.alert(t.error, error.message);
     }
   };
 
@@ -1940,79 +2272,121 @@ export default function VillageWallet() {
     }
   };
 
-  const processPayment = async () => {
-    try {
-      if (!pin || pin.length < 4 || pin.length > 6) {
-        Alert.alert(t.error, 'Please enter a 4-6 digit PIN');
-        return;
+  /** Wipe a pending signed transaction and its timer. */
+  const clearPending = () => {
+    if (pendingTxTimeoutRef.current) clearTimeout(pendingTxTimeoutRef.current);
+    setPendingTxData(null);
+  };
+
+  /**
+   * Get the card's private key as bytes.
+   *  - v3 cards: second tap; the chip checks the PIN (and counts wrong ones).
+   *  - v1/v2 cards: decrypt the key from the first tap's data (app-side attempt limit).
+   * Returns null if the person cancelled or the PIN was refused (a message was shown).
+   */
+  const unlockCustomerCard = async (): Promise<Uint8Array | null> => {
+    if (isV3(cardData)) {
+      if (!cardData._uid) {
+        Alert.alert(t.error, s3.cardIdMissing);
+        return null;
       }
+      const keys = await prepareKeys(pin, cardData._uid, cardData.serial, false, cardData);
+      try {
+        const unlocked = await tap(
+          s3.tapToApprove,
+          (tr) => unlockCard(tr, keys, { uid: cardData._uid, addr: cardData.addr, serial: cardData.serial }),
+        );
+        return unlocked.privateKey;
+      } finally {
+        keys.encKey.fill(0);
+        keys.pwd.fill(0);
+        keys.pack.fill(0);
+      }
+    }
+
+    // ---- older v1/v2 cards ----
+    const now = Date.now();
+    if (pinLockoutUntil > now) {
+      const remainingSec = Math.ceil((pinLockoutUntil - now) / 1000);
+      Alert.alert(s3.cardLockedTitle, s3.lockoutWait(remainingSec));
+      return null;
+    }
+    let privateKey: string;
+    try {
+      privateKey = decryptPrivateKey(cardData.encPrivKey || cardData.ekey, pin, cardData.serial);
+      setPinAttempts(0);
+    } catch {
+      const newAttempts = pinAttempts + 1;
+      setPinAttempts(newAttempts);
+      if (newAttempts >= CONFIG.MAX_PIN_ATTEMPTS) {
+        setPinLockoutUntil(Date.now() + CONFIG.PIN_LOCKOUT_DURATION);
+        setPinAttempts(0);
+        Alert.alert(s3.cardLockedTitle, s3.lockedFor(CONFIG.MAX_PIN_ATTEMPTS, CONFIG.PIN_LOCKOUT_DURATION / 60000));
+      } else {
+        Alert.alert(t.error, s3.invalidPinAttempt(newAttempts, CONFIG.MAX_PIN_ATTEMPTS));
+      }
+      return null;
+    }
+    return ethers.utils.arrayify(privateKey);
+  };
+
+  const processPayment = async () => {
+    let keyBytes: Uint8Array | null = null;
+    try {
       if (!cardData) {
         Alert.alert(t.error, t.missingInfo);
         return;
       }
-      
-      // SECURITY: Check PIN lockout
-      const now = Date.now();
-      if (pinLockoutUntil > now) {
-        const remainingSec = Math.ceil((pinLockoutUntil - now) / 1000);
-        Alert.alert(
-          'Card Locked',
-          `Too many failed PIN attempts. Please wait ${remainingSec} seconds before trying again.`
-        );
+      const v3Card = isV3(cardData);
+      if (v3Card ? !/^\d{6}$/.test(pin) : (!pin || pin.length < 4 || pin.length > 6)) {
+        Alert.alert(t.error, v3Card ? s3.v3PinSixDigits : s3.oldPinDigits);
         return;
       }
-      
+      clearPending();
       setLoading(true);
-      let privateKey: string;
-      try {
-        privateKey = decryptPrivateKey(cardData.encPrivKey || cardData.ekey, pin, cardData.serial);
-        // Successful decrypt - reset attempts
-        setPinAttempts(0);
-      } catch (decryptError: any) {
-        const newAttempts = pinAttempts + 1;
-        setPinAttempts(newAttempts);
-        if (newAttempts >= CONFIG.MAX_PIN_ATTEMPTS) {
-          setPinLockoutUntil(Date.now() + CONFIG.PIN_LOCKOUT_DURATION);
-          setPinAttempts(0);
-          setLoading(false);
-          Alert.alert(
-            'Card Locked',
-            `${CONFIG.MAX_PIN_ATTEMPTS} failed attempts. Card locked for ${CONFIG.PIN_LOCKOUT_DURATION / 60000} minutes.`
-          );
-          return;
-        }
+
+      keyBytes = await unlockCustomerCard();
+      if (!keyBytes) {
         setLoading(false);
-        Alert.alert(
-          t.error,
-          `Invalid PIN (attempt ${newAttempts}/${CONFIG.MAX_PIN_ATTEMPTS})`
-        );
         return;
       }
-      const wallet = new ethers.Wallet(privateKey);
-      // v2.5.1 SECURITY: the key on the card must belong to the address printed in the card data
-      if (cardData.addr && wallet.address.toLowerCase() !== String(cardData.addr).toLowerCase()) {
+
+      const fromAddress = ethers.utils.computeAddress(keyBytes);
+      // The key must belong to the address shown on the card
+      if (cardData.addr && fromAddress.toLowerCase() !== String(cardData.addr).toLowerCase()) {
         setLoading(false);
-        Alert.alert(t.error, 'This card\'s key does not match its address. The card may be damaged or tampered with. Do not use it.');
+        Alert.alert(t.error, s3.keyAddressMismatch);
         return;
       }
+
       const provider = await getProvider();
-      const connectedWallet = wallet.connect(provider);
       const recipientAddress = await resolveENS(merchantAddress);
+      const network = NETWORKS[selectedNetwork];
+
+      // SECURITY: refuse while an earlier payment from this card is still pending (double-spend guard)
+      const pendingNonce = await provider.getTransactionCount(fromAddress, 'pending');
+      const confirmedNonce = await provider.getTransactionCount(fromAddress, 'latest');
+      if (pendingNonce > confirmedNonce) {
+        throw new Error(s3.previousPending);
+      }
+
       const isNativeTransfer = selectedToken === 'native';
-      let tx: any;
-      let gasEstimate: GasEstimateResult;
+      let signInput: SignInput;
+      let previewData: TransactionPreviewData;
+      const feeFields = (g: GasEstimateResult) =>
+        g.strategy === 'eip1559' && g.maxFeePerGas
+          ? { maxFeePerGas: g.maxFeePerGas, maxPriorityFeePerGas: g.maxPriorityFeePerGas || g.maxFeePerGas }
+          : { gasPrice: g.gasPrice };
+
       if (isNativeTransfer) {
         const amountWei = ethers.utils.parseEther(amount);
-        tx = { from: wallet.address, to: recipientAddress, value: amountWei };
-        gasEstimate = await estimateOptimalGas(provider, tx, selectedNetwork, false);
-        const displayNetwork = NETWORKS[selectedNetwork];
-        const displayTokenSymbol = displayNetwork.symbol;
+        const tx = { from: fromAddress, to: recipientAddress, value: amountWei };
+        const gasEstimate = await estimateOptimalGas(provider, tx, selectedNetwork, false);
         const actualGasEth = ethers.utils.formatEther(gasEstimate.actualCostEstimate || gasEstimate.totalCost);
         const gasPriceGwei = ethers.utils.formatUnits(gasEstimate.gasPrice, 'gwei');
         const tokenPrice = getTokenPrice();
-        const totalCostWei = amountWei.add(gasEstimate.totalCost);
-        const totalCostEth = ethers.utils.formatEther(totalCostWei);
-        const previewData: TransactionPreviewData = {
+        const totalCostEth = ethers.utils.formatEther(amountWei.add(gasEstimate.totalCost));
+        previewData = {
           to: recipientAddress,
           toENS: merchantDisplayName.endsWith('.eth') ? merchantDisplayName : undefined,
           amount: amount,
@@ -2024,57 +2398,35 @@ export default function VillageWallet() {
           totalGasUSD: (parseFloat(actualGasEth) * tokenPrice).toFixed(2),
           totalCost: formatTokenAmount(totalCostEth),
           totalCostUSD: (parseFloat(totalCostEth) * tokenPrice).toFixed(2),
-          network: displayNetwork.name,
-          tokenSymbol: displayTokenSymbol,
+          network: network.name,
+          tokenSymbol: network.symbol,
           strategy: gasEstimate.strategy,
         };
-        setTransactionPreviewData(previewData);
-        // SECURITY: Store encrypted key ref instead of live wallet object
-        // The wallet will be re-created at confirmation time
-        setPendingTxData({ 
-          type: 'native', 
-          tx, 
-          gasEstimate, 
-          encKey: cardData.encPrivKey || cardData.ekey,
-          serial: cardData.serial,
-          pinCache: pin,
-        });
-        // Auto-clear pending data after timeout
-        if (pendingTxTimeoutRef.current) clearTimeout(pendingTxTimeoutRef.current);
-        pendingTxTimeoutRef.current = setTimeout(() => {
-          setPendingTxData(null);
-          setShowTransactionPreview(false);
-          Alert.alert(t.error, 'Transaction preview expired for security. Please try again.');
-        }, CONFIG.PENDING_TX_TIMEOUT);
-        setShowTransactionPreview(true);
-        setLoading(false);
+        signInput = {
+          to: recipientAddress, value: amountWei, nonce: pendingNonce, chainId: network.chainId,
+          gasLimit: gasEstimate.gasLimit, ...feeFields(gasEstimate),
+        };
       } else {
         const token = TOKENS[selectedToken];
         const tokenAddress = token.addresses[selectedNetwork];
-        if (!tokenAddress) {
-          throw new Error(t.tokenNotSupported);
-        }
-        const contract = new ethers.Contract(tokenAddress, ERC20_ABI, connectedWallet);
-        const balance = await contract.balanceOf(wallet.address);
-        const amountWei = ethers.utils.parseUnits(amount, token.decimals);
-        if (balance.lt(amountWei)) {
-          throw new Error(t.insufficientBalance);
-        }
+        if (!tokenAddress) throw new Error(t.tokenNotSupported);
+        const contract = new ethers.Contract(tokenAddress, ERC20_ABI, provider);
+        const tokenBalance = await contract.balanceOf(fromAddress);
+        const amountWei = ethers.utils.parseUnits(amount, await tokenDecimals(provider, selectedNetwork, selectedToken));
+        if (tokenBalance.lt(amountWei)) throw new Error(t.insufficientBalance);
         const data = contract.interface.encodeFunctionData('transfer', [recipientAddress, amountWei]);
-        tx = { from: wallet.address, to: tokenAddress, data };
-        gasEstimate = await estimateOptimalGas(provider, tx, selectedNetwork, true);
-        const nativeBalance = await provider.getBalance(wallet.address);
+        const tx = { from: fromAddress, to: tokenAddress, data };
+        const gasEstimate = await estimateOptimalGas(provider, tx, selectedNetwork, true);
+        const nativeBalance = await provider.getBalance(fromAddress);
         if (nativeBalance.lt(gasEstimate.totalCost)) {
           const shortfall = ethers.utils.formatEther(gasEstimate.totalCost.sub(nativeBalance));
-          throw new Error(`${t.insufficientGas}: need ${formatTokenAmount(shortfall)} ${NETWORKS[selectedNetwork].symbol} ${t.insufficientGas}`);
+          throw new Error(`${t.insufficientGas}: need ${formatTokenAmount(shortfall)} ${network.symbol}`);
         }
-        const displayNetwork = NETWORKS[selectedNetwork];
-        const displayTokenSymbol = NETWORKS[selectedNetwork].symbol;
         const actualGasEth = ethers.utils.formatEther(gasEstimate.actualCostEstimate || gasEstimate.totalCost);
         const gasPriceGwei = ethers.utils.formatUnits(gasEstimate.gasPrice, 'gwei');
-        const nativeTokenPrice = prices[displayNetwork.coingeckoId] || 0;
+        const nativeTokenPrice = prices[network.coingeckoId] || 0;
         const tokenPrice = getTokenPrice();
-        const previewData: TransactionPreviewData = {
+        previewData = {
           to: recipientAddress,
           toENS: merchantDisplayName.endsWith('.eth') ? merchantDisplayName : undefined,
           amount: amount,
@@ -2086,146 +2438,81 @@ export default function VillageWallet() {
           totalGasUSD: (parseFloat(actualGasEth) * nativeTokenPrice).toFixed(2),
           totalCost: amount,
           totalCostUSD: (parseFloat(amount) * tokenPrice + parseFloat(actualGasEth) * nativeTokenPrice).toFixed(2),
-          network: displayNetwork.name,
-          tokenSymbol: displayTokenSymbol,
+          network: network.name,
+          tokenSymbol: network.symbol,
+          amountSymbol: token.symbol,
           strategy: gasEstimate.strategy,
         };
-        setTransactionPreviewData(previewData);
-        // SECURITY: Store encrypted key ref instead of live wallet object
-        setPendingTxData({ 
-          type: 'token', 
-          tokenKey: selectedToken,
-          amountWei: amountWei.toString(),
-          recipientAddress, 
-          gasEstimate, 
-          encKey: cardData.encPrivKey || cardData.ekey,
-          serial: cardData.serial,
-          pinCache: pin,
-        });
-        // Auto-clear pending data after timeout
-        if (pendingTxTimeoutRef.current) clearTimeout(pendingTxTimeoutRef.current);
-        pendingTxTimeoutRef.current = setTimeout(() => {
-          setPendingTxData(null);
-          setShowTransactionPreview(false);
-          Alert.alert(t.error, 'Transaction preview expired for security. Please try again.');
-        }, CONFIG.PENDING_TX_TIMEOUT);
-        setShowTransactionPreview(true);
-        setLoading(false);
+        signInput = {
+          to: tokenAddress, value: 0, data, nonce: pendingNonce, chainId: network.chainId,
+          gasLimit: gasEstimate.gasLimit, ...feeFields(gasEstimate),
+        };
       }
+
+      // SECURITY: sign now and wipe the key. Only the signed transaction waits for "Confirm";
+      // cancelling or the timeout simply drops it (it is never sent).
+      const signed = await signAndWipe(keyBytes, signInput);
+      keyBytes = null;
+      setPin('');
+      setTransactionPreviewData(previewData);
+      setPendingTxData({ signedTx: signed.signedTx, hash: signed.hash, from: signed.from });
+      pendingTxTimeoutRef.current = setTimeout(() => {
+        setPendingTxData(null);
+        setShowTransactionPreview(false);
+        Alert.alert(t.error, s3.previewExpired);
+      }, CONFIG.PENDING_TX_TIMEOUT);
+      setShowTransactionPreview(true);
+      setLoading(false);
     } catch (error: any) {
       setLoading(false);
-      Alert.alert(t.error, error.message);
+      if (error instanceof TapCancelled) return;
+      Alert.alert(t.error, cardErrorText(error));
+    } finally {
+      if (keyBytes) keyBytes.fill(0);
     }
   };
 
   const confirmTransaction = async () => {
     setShowTransactionPreview(false);
     if (pendingTxTimeoutRef.current) clearTimeout(pendingTxTimeoutRef.current);
-    if (!pendingTxData) return;
+    const pending = pendingTxData;
+    setPendingTxData(null);
+    if (!pending?.signedTx) return;
     try {
       setLoading(true);
       Alert.alert(t.processingTransaction, t.pleaseWait);
-      
-      // SECURITY: Re-create wallet from encrypted key at confirmation time
-      const privateKey = decryptPrivateKey(pendingTxData.encKey, pendingTxData.pinCache, pendingTxData.serial);
-      secureKeyHandler.current.setKey(privateKey);
       const provider = await getProvider();
-      const wallet = new ethers.Wallet(secureKeyHandler.current.getKey(), provider);
-      
-      let txResponse: any;
-      if (pendingTxData.type === 'native') {
-        const { tx, gasEstimate } = pendingTxData;
-        
-        // SECURITY: Check for pending nonce to prevent double-spend
-        const pendingNonce = await provider.getTransactionCount(wallet.address, 'pending');
-        const confirmedNonce = await provider.getTransactionCount(wallet.address, 'latest');
-        if (pendingNonce > confirmedNonce) {
-          throw new Error('A previous transaction is still pending. Please wait for it to confirm.');
-        }
-        
-        const txRequest: any = {
-          to: tx.to,
-          value: tx.value,
-          gasLimit: gasEstimate.gasLimit,
-          nonce: pendingNonce,
-        };
-        if (gasEstimate.strategy === 'eip1559') {
-          txRequest.maxFeePerGas = gasEstimate.maxFeePerGas;
-          txRequest.maxPriorityFeePerGas = gasEstimate.maxPriorityFeePerGas;
-        } else {
-          txRequest.gasPrice = gasEstimate.gasPrice;
-        }
-        txResponse = await wallet.sendTransaction(txRequest);
-      } else {
-        const { tokenKey, amountWei, recipientAddress, gasEstimate } = pendingTxData;
-        const token = TOKENS[tokenKey];
-        const tokenAddress = token.addresses[selectedNetwork];
-        const contract = new ethers.Contract(tokenAddress, ERC20_ABI, wallet);
-        
-        // SECURITY: Check for pending nonce to prevent double-spend
-        const pendingNonce = await provider.getTransactionCount(wallet.address, 'pending');
-        const confirmedNonce = await provider.getTransactionCount(wallet.address, 'latest');
-        if (pendingNonce > confirmedNonce) {
-          throw new Error('A previous transaction is still pending. Please wait for it to confirm.');
-        }
-        
-        const txOptions: any = { gasLimit: gasEstimate.gasLimit, nonce: pendingNonce };
-        if (gasEstimate.strategy === 'eip1559') {
-          txOptions.maxFeePerGas = gasEstimate.maxFeePerGas;
-          txOptions.maxPriorityFeePerGas = gasEstimate.maxPriorityFeePerGas;
-        } else {
-          txOptions.gasPrice = gasEstimate.gasPrice;
-        }
-        txResponse = await contract.transfer(recipientAddress, ethers.BigNumber.from(amountWei), txOptions);
-      }
-      
-      // SECURITY: Clear the key immediately after signing
-      secureKeyHandler.current.clearKey();
-      
+      const txResponse = await provider.sendTransaction(pending.signedTx);
       Alert.alert(t.broadcasting, `TX: ${txResponse.hash.slice(0, 20)}...`);
       await txResponse.wait();
       setLoading(false);
       const network = NETWORKS[selectedNetwork];
       const tokenSymbol = selectedToken === 'native' ? network.symbol : TOKENS[selectedToken].symbol;
-      const actualGasUsed = txResponse.gasLimit ? ethers.utils.formatEther(txResponse.gasLimit.mul(txResponse.gasPrice || txResponse.maxFeePerGas || ethers.BigNumber.from(0))) : '0';
-      
-      // Show success alert with confetti on close
+      const feePerGas = txResponse.maxFeePerGas || txResponse.gasPrice || ethers.BigNumber.from(0);
+      const actualGasUsed = txResponse.gasLimit ? ethers.utils.formatEther(txResponse.gasLimit.mul(feePerGas)) : '0';
+      const resetAfterPayment = () => {
+        setAmount('');
+        setPin('');
+        setCardData(null);
+        setPendingTxData(null);
+        setScreen('receive'); // Stay on receive screen
+        setShowConfetti(true);
+      };
       Alert.alert(
-        t.paymentSuccessful, 
-        `${t.amount}: ${amount} ${tokenSymbol}\n${t.gasFee}: ${formatTokenAmount(actualGasUsed)} ${network.symbol}`, 
+        t.paymentSuccessful,
+        `${t.amount}: ${amount} ${tokenSymbol}\n${t.gasFee}: ${formatTokenAmount(actualGasUsed)} ${network.symbol}`,
         [
-          { 
-            text: t.done, 
-            onPress: () => {
-              // Reset receive payment screen and show confetti
-              setAmount('');
-              setPin('');
-              setCardData(null);
-              secureKeyHandler.current.clearKey();
-              setPendingTxData(null);
-              setScreen('receive'); // Stay on receive screen
-              setShowConfetti(true);
-            } 
-          },
-          { 
-            text: t.viewOn + ' ' + network.name, 
+          { text: t.done, onPress: resetAfterPayment },
+          {
+            text: t.viewOn + ' ' + network.name,
             onPress: () => {
               Linking.openURL(`${network.explorer}/tx/${txResponse.hash}`);
-              // Also reset and show confetti
-              setAmount('');
-              setPin('');
-              setCardData(null);
-              secureKeyHandler.current.clearKey();
-              setPendingTxData(null);
-              setScreen('receive'); // Stay on receive screen
-              setShowConfetti(true);
-            } 
+              resetAfterPayment();
+            },
           },
         ]
       );
     } catch (error: any) {
-      secureKeyHandler.current.clearKey();
-      setPendingTxData(null);
       setLoading(false);
       Alert.alert(t.transactionFailed, error.message);
     }
@@ -2233,8 +2520,7 @@ export default function VillageWallet() {
 
   const cancelTransaction = () => {
     setShowTransactionPreview(false);
-    setPendingTxData(null);
-    if (pendingTxTimeoutRef.current) clearTimeout(pendingTxTimeoutRef.current);
+    clearPending(); // the signed transaction is dropped, never sent
     setLoading(false);
   };
 
@@ -2260,6 +2546,7 @@ export default function VillageWallet() {
                 setMerchantAddress(resolved);
                 setMerchantDisplayName(shown);
                 setTempAddress(shown);
+                setEditingMerchant(false);
                 Alert.alert(t.success, `${t.merchantAddressSet}: ${shown}`);
               }
             },
@@ -2268,6 +2555,7 @@ export default function VillageWallet() {
       } else {
         setMerchantAddress(resolved);
         setMerchantDisplayName(shown);
+        setEditingMerchant(false);
         Alert.alert(t.success, `${t.merchantAddressSet}: ${shown}`);
       }
     } catch (error: any) {
@@ -2280,12 +2568,13 @@ export default function VillageWallet() {
     try {
       setLoading(true);
       setLoadingButton('scan');
-      const card = await readNFCCard();
+      const card = await readNFCCard(s3.tapForMerchantAddress);
       if (card.ens) {
         const resolved = await resolveENS(card.ens);
         setTempAddress(card.ens);
         setMerchantAddress(resolved);
         setMerchantDisplayName(card.ens);
+        setEditingMerchant(false);
         setLoading(false);
         setLoadingButton(null);
         Alert.alert(t.success, `${t.merchantAddressSet}: ${card.ens}`);
@@ -2293,6 +2582,7 @@ export default function VillageWallet() {
         setTempAddress(card.addr);
         setMerchantAddress(card.addr);
         setMerchantDisplayName(card.addr);
+        setEditingMerchant(false);
         setLoading(false);
         setLoadingButton(null);
         Alert.alert(t.success, `${t.merchantAddressSet}: ${card.addr.slice(0, 6)}...${card.addr.slice(-5)}`);
@@ -2304,7 +2594,7 @@ export default function VillageWallet() {
     } catch (error: any) {
       setLoading(false);
       setLoadingButton(null);
-      Alert.alert(t.errorReadingCard, error.message);
+      if (!(error instanceof TapCancelled)) Alert.alert(t.errorReadingCard, error.message);
     }
   };
   const changeNetwork = (network: string) => {
@@ -2351,8 +2641,8 @@ export default function VillageWallet() {
     return false;
   };
 
-  const fetchTransactionHistory = async (address: string): Promise<Transaction[]> => {
-    const network = NETWORKS[selectedNetwork];
+  const fetchTransactionHistory = async (address: string, networkKey: string = selectedNetwork): Promise<Transaction[]> => {
+    const network = NETWORKS[networkKey];
     const chainId = network.chainId;
     const useProxy = CONFIG.API_PROXY_URL && CONFIG.API_PROXY_URL.trim();
     const apiKey = CONFIG.ETHERSCAN_API_KEY;
@@ -2429,34 +2719,13 @@ export default function VillageWallet() {
     try {
       setHistoryState(prev => ({ ...prev, loading: true, error: null }));
       
-      const card = await readNFCCard();
+      const card = await readNFCCard(s3.tapForHistory);
       let address = card.addr;
       
       if (!address) {
-        await new Promise<void>((resolve, reject) => {
-          Alert.alert(t.pinRequired, t.enterPinPrompt, [
-            { text: t.cancel, style: 'cancel', onPress: () => reject(new Error('Cancelled')) },
-            { text: t.ok, onPress: () => {
-              Alert.prompt(t.enterPin, t.enterPinDigits, [
-                { text: t.cancel, style: 'cancel', onPress: () => reject(new Error('Cancelled')) },
-                { text: t.ok, onPress: async (pinInput) => {
-                  try {
-                    const privateKey = decryptPrivateKey(card.encPrivKey || card.ekey, pinInput || '', card.serial);
-                    // SECURITY: Derive address and immediately clear the key
-                    secureKeyHandler.current.setKey(privateKey);
-                    const tempWallet = new ethers.Wallet(secureKeyHandler.current.getKey());
-                    address = tempWallet.address;
-                    secureKeyHandler.current.clearKey();
-                    resolve();
-                  } catch (error) {
-                    secureKeyHandler.current.clearKey();
-                    reject(error);
-                  }
-                }}
-              ], 'secure-text');
-            }}
-          ]);
-        });
+        const pinInput = await askPin(t.enterPin, t.enterPinPrompt, 6);
+        if (!pinInput) throw new Error('Cancelled');
+        address = addressFromOldCard(card, pinInput);
       }
 
       const transactions = await fetchTransactionHistory(address);
@@ -2474,17 +2743,18 @@ export default function VillageWallet() {
       setScreen('history');
       
     } catch (error: any) {
-      setHistoryState(prev => ({ ...prev, loading: false, error: error.message }));
-      if (error.message !== 'Cancelled') {
+      const cancelled = error instanceof TapCancelled || error.message === 'Cancelled';
+      setHistoryState(prev => ({ ...prev, loading: false, error: cancelled ? null : error.message }));
+      if (!cancelled) {
         Alert.alert(t.historyError, error.message);
       }
     }
   };
 
   // New function to load history from existing card data (from balance screen)
-  const loadTransactionHistoryFromBalance = async () => {
+  const loadTransactionHistoryFromBalance = async (networkKey: string = selectedNetwork) => {
     if (!cardData?.addr) {
-      Alert.alert(t.error, 'No card data available. Please check balance first.');
+      Alert.alert(t.error, s3.noCardData);
       return;
     }
     
@@ -2492,7 +2762,8 @@ export default function VillageWallet() {
       setLoadingButton('history');
       setHistoryState(prev => ({ ...prev, loading: true, error: null }));
       
-      const transactions = await fetchTransactionHistory(cardData.addr);
+      setSelectedNetwork(networkKey); // the history screen and its explorer links follow this network
+      const transactions = await fetchTransactionHistory(cardData.addr, networkKey);
       
       setHistoryState(prev => ({
         ...prev,
@@ -2509,7 +2780,7 @@ export default function VillageWallet() {
     } catch (error: any) {
       setLoadingButton(null);
       setHistoryState(prev => ({ ...prev, loading: false, error: error.message }));
-      Alert.alert('History Error', error.message);
+      Alert.alert(t.historyError, error.message);
     }
   };
 
@@ -2683,6 +2954,100 @@ export default function VillageWallet() {
   // ============================================
 
   // FIX: Home screen now scrollable
+  /** Network badge: tap to open a list of all networks with their status, tap again to close. */
+  const renderNetworkPicker = () => {
+    const dot = (st?: string) =>
+      st === 'ok' ? styles.connectionDotConnected : st === 'down' ? styles.connectionDotDisconnected : { backgroundColor: '#a0aec0' };
+    const label = (st?: string) => (st === 'ok' ? s3.netConnected : st === 'down' ? s3.netOffline : s3.netChecking);
+    return (
+      <View style={{ alignSelf: 'stretch', alignItems: 'center' }}>
+        <TouchableOpacity
+          style={styles.networkBadge}
+          onPress={() => {
+            if (!networkMenuOpen) checkAllNetworks();
+            setNetworkMenuOpen(!networkMenuOpen);
+          }}
+        >
+          <View style={[styles.connectionDot, isConnected ? styles.connectionDotConnected : styles.connectionDotDisconnected]} />
+          <Text style={styles.networkBadgeText}>{NETWORKS[selectedNetwork].name}</Text>
+          <View style={styles.tickerBadge}>
+            <Text style={styles.tickerText}>{NETWORKS[selectedNetwork].symbol}</Text>
+          </View>
+          <Text style={[styles.networkBadgeText, { marginLeft: 8 }]}>{networkMenuOpen ? '▲' : '▼'}</Text>
+        </TouchableOpacity>
+        {networkMenuOpen && (
+          <View style={{ backgroundColor: '#2d2d44', borderRadius: 12, marginTop: 8, paddingVertical: 4, alignSelf: 'stretch', borderWidth: 1, borderColor: '#4a5568' }}>
+            {Object.keys(NETWORKS).map((key) => (
+              <TouchableOpacity
+                key={key}
+                onPress={() => {
+                  setSelectedNetwork(key);
+                  setNetworkMenuOpen(false);
+                }}
+                style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16, backgroundColor: key === selectedNetwork ? '#3b3b5c' : 'transparent' }}
+              >
+                <View style={[styles.connectionDot, dot(netStatus[key])]} />
+                <Text style={{ color: '#fff', fontSize: 16, flex: 1, fontWeight: key === selectedNetwork ? 'bold' : 'normal' }}>
+                  {NETWORKS[key].name} ({NETWORKS[key].symbol})
+                </Text>
+                <Text style={{ color: netStatus[key] === 'down' ? '#f87171' : '#a0aec0', fontSize: 13 }}>{label(netStatus[key])}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+      </View>
+    );
+  };
+
+  /** Where payments go: shown on the Receive screen, with Change / Save / Scan a card. */
+  const renderMerchantBox = () => (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{t.paymentsGoTo}</Text>
+      {merchantAddress && !editingMerchant ? (
+        <TouchableOpacity style={styles.infoBox} onPress={() => { setTempAddress(merchantDisplayName); setEditingMerchant(true); }}>
+          <Text style={styles.infoValue}>{merchantDisplayName}</Text>
+          {merchantDisplayName !== merchantAddress && (
+            <Text style={{ color: '#10b981', fontSize: 11, marginTop: 4 }}>✅ {merchantAddress.slice(0, 6)}...{merchantAddress.slice(-5)} {s3.verifiedOnEthereum}</Text>
+          )}
+          <Text style={{ color: '#a78bfa', fontSize: 13, marginTop: 6 }}>{s3.tapToChange}</Text>
+        </TouchableOpacity>
+      ) : (
+        <View>
+          <Text style={styles.sectionSubtext}>{t.paymentsReceived}: {s3.addressKinds}</Text>
+          <TextInput
+            style={styles.input}
+            value={tempAddress}
+            onChangeText={setTempAddress}
+            placeholder={t.pleaseEnterAddress}
+            placeholderTextColor="#666"
+            autoCapitalize="none"
+            autoCorrect={false}
+            spellCheck={false}
+          />
+          <TouchableOpacity style={[styles.button, styles.buttonPrimary]} onPress={saveAddress} disabled={!tempAddress || loading}>
+            {loading && loadingButton !== 'scan' ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{t.saveAddress}</Text>}
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.button, styles.buttonSecondary]} onPress={scanAddressFromCard} disabled={loading}>
+            {loadingButton === 'scan' ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{t.scanCard}</Text>}
+          </TouchableOpacity>
+          {merchantAddress ? (
+            <TouchableOpacity style={[styles.button, styles.buttonTertiary]} onPress={() => setEditingMerchant(false)}>
+              <Text style={styles.buttonText}>{t.cancel}</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      )}
+    </View>
+  );
+
+  /** Shown for v1/v2 cards: their PIN can be guessed offline by anyone who copies the card. */
+  const renderOldCardNotice = () =>
+    cardData && !isV3(cardData) ? (
+      <View style={styles.warning}>
+        <Text style={styles.warningText}>{s3.oldCardNotice(String(cardData.v || '1'))}</Text>
+      </View>
+    ) : null;
+
   const renderHomeScreen = () => (
     <ScrollView style={styles.app} contentContainerStyle={styles.scrollContent}>
       <View style={styles.container}>
@@ -2692,15 +3057,9 @@ export default function VillageWallet() {
             <VillageWalletLogo size={100} />
           </View>
           <Text style={styles.title}>{t.villageWallet}</Text>
-          <Text style={styles.subtitle}>Tap-to-Pay Crypto Wallet</Text>
+          <Text style={styles.subtitle}>{s3.subtitle}</Text>
           
-          <View style={styles.networkBadge}>
-            <View style={[styles.connectionDot, isConnected ? styles.connectionDotConnected : styles.connectionDotDisconnected]} />
-            <Text style={styles.networkBadgeText}>{NETWORKS[selectedNetwork].name}</Text>
-            <View style={styles.tickerBadge}>
-              <Text style={styles.tickerText}>{NETWORKS[selectedNetwork].symbol}</Text>
-            </View>
-          </View>
+ {renderNetworkPicker()}
           
           {priceLoading && (
             <Text style={styles.priceLoadingText}>{t.updatingPrices}</Text>
@@ -2734,6 +3093,16 @@ export default function VillageWallet() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            style={[styles.button, { backgroundColor: '#7c3aed' }]}
+            onPress={() => {
+              setScreen('create');
+              setLoadingButton(null);
+            }}
+          >
+            <Text style={styles.buttonText}>{s3.makeCardButton}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={[styles.button, styles.buttonTertiary]}
             onPress={() => {
               setScreen('settings');
@@ -2749,9 +3118,6 @@ export default function VillageWallet() {
           <Text style={styles.footerText}>{t.version}</Text>
           <Text style={styles.footerText}>{t.cheaperGas}</Text>
           <Text style={styles.footerText}>{t.historyFeature}</Text>
-          <TouchableOpacity onPress={() => Linking.openURL(CONFIG.CARD_GENERATOR_URL)}>
-            <Text style={styles.footerLink}>Card Generator</Text>
-          </TouchableOpacity>
         </View>
       </View>
     </ScrollView>
@@ -2768,35 +3134,11 @@ export default function VillageWallet() {
               <Text style={styles.title}>{t.receive}</Text>
             </View>
 
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>{t.paymentsGoTo}</Text>
-              {merchantAddress ? (
-                <View style={styles.infoBox}>
-                  <Text style={styles.infoValue}>{merchantDisplayName}</Text>
-                  {merchantDisplayName !== merchantAddress && (
-                    <Text style={{ color: '#10b981', fontSize: 11, marginTop: 4 }}>✅ {merchantAddress.slice(0, 6)}...{merchantAddress.slice(-5)}</Text>
-                  )}
-                </View>
-              ) : (
-                <Text style={styles.sectionSubtext}>{t.configureAddress}</Text>
-              )}
-            </View>
+            {renderMerchantBox()}
 
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>{t.selectNetwork}</Text>
-              <View style={styles.tokenSelector}>
-                {Object.keys(NETWORKS).map((key) => (
-                  <TouchableOpacity
-                    key={key}
-                    style={[styles.tokenButton, selectedNetwork === key && styles.tokenButtonActive]}
-                    onPress={() => setSelectedNetwork(key)}
-                  >
-                    <Text style={[styles.tokenButtonText, selectedNetwork === key && styles.tokenButtonTextActive]}>
-                      {NETWORKS[key].name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+              {renderNetworkPicker()}
             </View>
 
             <View style={styles.section}>
@@ -2891,7 +3233,7 @@ export default function VillageWallet() {
               style={styles.pinInput}
               value={pin}
               onChangeText={setPin}
-              placeholder="****"
+              placeholder={isV3(cardData) ? '••••••' : '****'}
               secureTextEntry
               keyboardType="number-pad"
               maxLength={6}
@@ -2900,8 +3242,13 @@ export default function VillageWallet() {
           </View>
 
           <View style={styles.warning}>
-            <Text style={styles.warningText}>{t.pinSecure}</Text>
+            <Text style={styles.warningText}>
+              {isV3(cardData)
+                ? s3.v3PinHint
+                : t.pinSecure}
+            </Text>
           </View>
+          {renderOldCardNotice()}
 
           <TouchableOpacity
             style={[styles.button, styles.buttonPrimary]}
@@ -2926,31 +3273,25 @@ export default function VillageWallet() {
   );
 
   const renderBalanceScreen = () => {
-    const balances = balance ? JSON.parse(balance) : {};
-    const nativeSymbol = NETWORKS[selectedNetwork].symbol;
-    const nativeBalance = balances['native'] || '0';
-    const nativePrice = prices[NETWORKS[selectedNetwork].coingeckoId] || 0;
-    const nativeUSD = (parseFloat(nativeBalance) * nativePrice).toFixed(2);
-
-    let totalUSD = parseFloat(nativeUSD);
-    const tokenBalances: any[] = [];
-    for (const [tokenKey, token] of Object.entries(TOKENS)) {
-      if (tokenKey === 'native') continue;
-      const bal = balances[tokenKey] || '0';
-      if (parseFloat(bal) > 0) {
-        // FIX v2.4.23: For stablecoins, use $1 price; otherwise use API price
-        const tokenSymbol = (token as any).symbol;
-        const isStablecoin = ['USDT', 'USDC', 'DAI'].includes(tokenSymbol);
-        const price = isStablecoin ? 1.0 : (prices[(token as any).coingeckoId] || 0);
-        const usd = (parseFloat(bal) * price).toFixed(2);
-        totalUSD += parseFloat(usd);
-        tokenBalances.push({
-          symbol: tokenSymbol,
-          balance: bal,
-          usd: usd,
-        });
+    const keys = Object.keys(NETWORKS);
+    const st = (k: string) => netBalances[k]?.status || 'checking';
+    const withMoney = keys.filter((k) => st(k) === 'ok' && netBalances[k].items.length > 0);
+    const empty = keys.filter((k) => st(k) === 'ok' && netBalances[k].items.length === 0);
+    const failed = keys.filter((k) => st(k) === 'error');
+    const checking = keys.filter((k) => st(k) === 'checking');
+    const usdOf = (it: BalanceItem): number | null => {
+      const price = it.priceKey === 'usd' ? 1 : prices[it.priceKey];
+      return price ? parseFloat(it.amount) * price : null;
+    };
+    let total = 0;
+    let priceMissing = false;
+    for (const k of withMoney) {
+      for (const it of netBalances[k].items) {
+        const u = usdOf(it);
+        if (u === null) priceMissing = true; else total += u;
       }
     }
+    const names = (ks: string[]) => ks.map((k) => NETWORKS[k].name).join(', ');
 
     return (
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.app}>
@@ -2959,12 +3300,62 @@ export default function VillageWallet() {
             <View style={styles.header}>
               <Text style={styles.title}>{t.cardBalance}</Text>
             </View>
+            {renderOldCardNotice()}
 
             <View style={styles.balanceContainer}>
-              <Text style={styles.balanceLabel}>{t.currentBalance} {t.on} {NETWORKS[selectedNetwork].name}</Text>
-              <Text style={styles.balanceAmount}>{formatTokenAmount(nativeBalance)} {nativeSymbol}</Text>
-              <Text style={styles.balanceUSD}>${nativeUSD} USD</Text>
+              <Text style={styles.balanceLabel}>{s3.totalAllNetworks}</Text>
+              <Text style={styles.balanceAmount}>${total.toFixed(2)}</Text>
+              {checking.length > 0 ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+                  <ActivityIndicator color="#a78bfa" size="small" />
+                  <Text style={[styles.balanceUSD, { marginLeft: 8 }]}>{s3.checkingNetworks(checking.length)}</Text>
+                </View>
+              ) : null}
+              {priceMissing ? <Text style={styles.balanceUSD}>{s3.somePricesUnknown}</Text> : null}
             </View>
+
+            {withMoney.map((k) => (
+              <View key={k} style={styles.allBalancesContainer}>
+                <Text style={styles.allBalancesTitle}>{NETWORKS[k].name}</Text>
+                {netBalances[k].items.map((it, idx) => {
+                  const u = usdOf(it);
+                  return (
+                    <View key={idx} style={styles.tokenBalanceRow}>
+                      <View style={styles.tokenBalanceLeft}>
+                        <Text style={styles.tokenBalanceSymbol}>{it.symbol}</Text>
+                        <Text style={styles.tokenBalanceAmount}>{formatTokenAmount(it.amount)}</Text>
+                      </View>
+                      <Text style={styles.tokenBalanceUSD}>{u === null ? '—' : `$${u.toFixed(2)}`}</Text>
+                    </View>
+                  );
+                })}
+                <TouchableOpacity onPress={() => loadTransactionHistoryFromBalance(k)} disabled={loadingButton === 'history'}>
+                  <Text style={{ color: '#a78bfa', fontSize: 14, marginTop: 10 }}>📜 {s3.historyOn(NETWORKS[k].name)}</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+
+            {checking.length === 0 && withMoney.length === 0 && failed.length === 0 ? (
+              <View style={styles.allBalancesContainer}>
+                <Text style={styles.allBalancesTitle}>{s3.emptyEverywhere}</Text>
+              </View>
+            ) : null}
+
+            {empty.length > 0 && withMoney.length > 0 ? (
+              <Text style={[styles.sectionSubtext, { textAlign: 'center' }]}>{s3.nothingOn} {names(empty)}</Text>
+            ) : null}
+
+            {failed.length > 0 ? (
+              <View style={styles.warning}>
+                <Text style={styles.warningText}>⚠️ {s3.couldntCheck} {names(failed)}</Text>
+                <TouchableOpacity
+                  style={[styles.button, styles.buttonSecondary, { marginTop: 10 }]}
+                  onPress={() => cardData?.addr && startBalanceCheck(cardData.addr, failed)}
+                >
+                  <Text style={styles.buttonText}>{s3.tryAgain}</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
 
             {cardData && (
               <View style={styles.cardDetails}>
@@ -2989,35 +3380,7 @@ export default function VillageWallet() {
               </View>
             )}
 
-            {tokenBalances.length > 0 && (
-              <View style={styles.allBalancesContainer}>
-                <Text style={styles.allBalancesTitle}>{t.allTokenBalances}</Text>
-                {tokenBalances.map((tb, idx) => (
-                  <View key={idx} style={styles.tokenBalanceRow}>
-                    <View style={styles.tokenBalanceLeft}>
-                      <Text style={styles.tokenBalanceSymbol}>{tb.symbol}</Text>
-                      <Text style={styles.tokenBalanceAmount}>{formatTokenAmount(tb.balance)}</Text>
-                    </View>
-                    <Text style={styles.tokenBalanceUSD}>${tb.usd}</Text>
-                  </View>
-                ))}
-                <View style={styles.totalBalanceRow}>
-                  <Text style={styles.totalBalanceLabel}>{t.totalUsdValue}</Text>
-                  <Text style={styles.totalBalanceAmount}>${totalUSD.toFixed(2)}</Text>
-                </View>
-              </View>
-            )}
-
-            <TouchableOpacity
-              style={[styles.button, styles.buttonSecondary]}
-              onPress={loadTransactionHistoryFromBalance}
-            >
-              {loadingButton === 'history' ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.buttonText}>{t.viewHistory}</Text>
-              )}
-            </TouchableOpacity>
+            {loadingButton === 'history' ? <ActivityIndicator color="#a78bfa" style={{ marginVertical: 8 }} /> : null}
 
             <TouchableOpacity
               style={[styles.button, styles.buttonTertiary]}
@@ -3159,9 +3522,6 @@ export default function VillageWallet() {
             <Text style={styles.footerText}>{t.cheaperGas}</Text>
             <Text style={styles.footerText}>{t.historyFeature}</Text>
             <Text style={styles.footerText}>{t.multiNetwork}</Text>
-            <TouchableOpacity onPress={() => Linking.openURL(CONFIG.CARD_GENERATOR_URL)}>
-              <Text style={styles.footerLink}>Card Generator</Text>
-            </TouchableOpacity>
           </View>
         </View>
       </ScrollView>
@@ -3177,65 +3537,9 @@ export default function VillageWallet() {
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t.merchantAddress}</Text>
-            <Text style={styles.sectionSubtext}>{t.paymentsReceived}</Text>
-
-            {merchantAddress && (
-              <View style={styles.infoBox}>
-                <Text style={styles.infoLabel}>{t.currentAddress}</Text>
-                <Text style={styles.infoValue}>{merchantDisplayName}</Text>
-                {merchantDisplayName !== merchantAddress && (
-                  <>
-                    <Text style={[styles.infoLabel, { marginTop: 8 }]}>Resolved Address (on-chain):</Text>
-                    <Text style={[styles.infoValue, { fontSize: 12 }]}>{merchantAddress.slice(0, 6)}...{merchantAddress.slice(-5)}</Text>
-                    <Text style={{ color: '#10b981', fontSize: 11, marginTop: 4 }}>✅ Verified on Ethereum mainnet</Text>
-                  </>
-                )}
-              </View>
-            )}
-
-            <TextInput
-              style={styles.input}
-              value={tempAddress}
-              onChangeText={setTempAddress}
-              placeholder={t.pleaseEnterAddress}
-              placeholderTextColor="#666"
-              autoCapitalize="none"
-              autoCorrect={false}
-              spellCheck={false}
-            />
-
-            <TouchableOpacity
-              style={[styles.button, styles.buttonPrimary]}
-              onPress={saveAddress}
-              disabled={!tempAddress || loading}
-            >
-              {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{t.saveAddress}</Text>}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.button, styles.buttonSecondary]}
-              onPress={scanAddressFromCard}
-              disabled={loading}
-            >
-              {loadingButton === 'scan' ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{t.scanCard}</Text>}
-            </TouchableOpacity>
+            <Text style={styles.sectionSubtext}>{s3.settingsNote}</Text>
           </View>
-                    <View style={styles.section}>
-                      <Text style={styles.sectionTitle}>{t.selectNetwork}</Text>
-                      {Object.keys(NETWORKS).map((key) => (
-                        <TouchableOpacity
-                          key={key}
-                          style={[styles.networkButton, selectedNetwork === key && styles.networkButtonActive]}
-                          onPress={() => changeNetwork(key)}
-                        >
-                          <Text style={[styles.networkButtonText, selectedNetwork === key && styles.networkButtonTextActive]}>
-                            {NETWORKS[key].name} ({NETWORKS[key].symbol})
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-          
+
                     <View style={styles.section}>
                       <Text style={styles.sectionTitle}>{t.language}</Text>
                       <Text style={styles.sectionSubtext}>{t.selectLanguage}</Text>
@@ -3254,6 +3558,12 @@ export default function VillageWallet() {
                       </View>
                     </View>
 
+          {SHOW_CARD_LAB && (
+            <TouchableOpacity style={[styles.button, { backgroundColor: '#7c2d12' }]} onPress={() => setScreen('cardlab')}>
+              <Text style={styles.buttonText}>🧪 Card lab (developer only)</Text>
+            </TouchableOpacity>
+          )}
+
           <TouchableOpacity
             style={[styles.button, styles.buttonTertiary]}
             onPress={() => setScreen('home')}
@@ -3268,9 +3578,6 @@ export default function VillageWallet() {
             <Text style={styles.footerText}>{t.cheaperGas}</Text>
             <Text style={styles.footerText}>{t.historyFeature}</Text>
             <Text style={styles.footerText}>{t.multiNetwork}</Text>
-            <TouchableOpacity onPress={() => Linking.openURL(CONFIG.CARD_GENERATOR_URL)}>
-              <Text style={styles.footerLink}>Card Generator</Text>
-            </TouchableOpacity>
           </View>
         </View>
       </ScrollView>
@@ -3289,6 +3596,14 @@ export default function VillageWallet() {
       {screen === 'balance' && renderBalanceScreen()}
       {screen === 'history' && renderHistoryScreen()}
       {screen === 'settings' && renderSettingsScreen()}
+      {SHOW_CARD_LAB && screen === 'cardlab' && <CardLab onBack={() => setScreen('settings')} />}
+      {screen === 'create' && (
+        <CreateCardScreen
+          network={selectedNetwork}
+          networkName={NETWORKS[selectedNetwork].name}
+          onDone={() => setScreen('home')}
+        />
+      )}
       
       <TransactionPreviewModal
         visible={showTransactionPreview}
@@ -3299,6 +3614,8 @@ export default function VillageWallet() {
       />
       
       <ConfettiOverlay visible={showConfetti} onComplete={() => setShowConfetti(false)} />
+      {pinPromptElement}
+      {cardTapElement}
     </View>
   );
 }
