@@ -84,7 +84,7 @@ The AAD ties the secret to this chip, this address and this serial: copied to an
 or shown with a changed address, it fails to decrypt.
 
 ## Making a card (app)
-1. Backup key shown once (text + QR) and confirmed **before** anything is written.
+1. Backup key shown once (as text, to write on paper; no QR, so it isn't photographed) and confirmed **before** anything is written.
 2. Tap 1: the app checks the chip is NTAG215/216 and blank. It refuses any card that already
    holds a Village Wallet (any version) and asks before erasing other data.
 3. PIN → keys (card can be lifted).
