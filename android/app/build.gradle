@@ -120,10 +120,6 @@ android {
             // If the MYAPP_UPLOAD_* properties are missing, Gradle builds an UNSIGNED APK
             // (app-release-unsigned.apk) instead of silently falling back to the debug key.
             signingConfig signingConfigs.release
-            // TEST APP ONLY (VillageWallet-dev): release-mode test builds install as a separate
-            // app, so the real Village Wallet on the phone is never replaced.
-            applicationIdSuffix ".dev"
-            versionNameSuffix "-dev"
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
