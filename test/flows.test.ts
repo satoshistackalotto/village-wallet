@@ -448,3 +448,27 @@ test('link: a card left half-written (with a link) is never silently overwritten
   const res = await writeNewCard(sim, { wallet: w2, keys: k2, uid: ok.uid, serial: s2, lock: true, url: CARD_INFO_URL });
   assert.equal(res.address, w2.address);
 });
+
+// ---------- random source self-test (the Coldcard lesson) ----------
+import { checkRandomSource } from '../src/v3/cardFlows';
+
+test('random source self-test: passes on a real source, refuses a stuck or broken one', () => {
+  assert.doesNotThrow(() => checkRandomSource());
+  const c: any = (globalThis as any).crypto;
+  const real = c.getRandomValues;
+  const broken = [
+    (buf: Uint8Array) => buf.fill(0),                                          // dead: all zeros
+    (buf: Uint8Array) => { for (let i = 0; i < buf.length; i++) buf[i] = i % 8; return buf; }, // little variety
+    (() => { const fixed = Uint8Array.from({ length: 32 }, (_, i) => (i * 37 + 11) & 255); return (buf: Uint8Array) => { buf.set(fixed.subarray(0, buf.length)); return buf; }; })(), // same every time
+  ];
+  try {
+    for (const fake of broken) {
+      Object.defineProperty(c, 'getRandomValues', { value: fake, configurable: true, writable: true });
+      assert.throws(() => checkRandomSource(), (e: any) => e.code === 'BAD_RANDOM');
+      assert.throws(() => newWallet(), (e: any) => e.code === 'BAD_RANDOM');
+    }
+  } finally {
+    Object.defineProperty(c, 'getRandomValues', { value: real, configurable: true, writable: true });
+  }
+  assert.doesNotThrow(() => newWallet());
+});
