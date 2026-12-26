@@ -1,6 +1,16 @@
 // ============================================
-// VILLAGE WALLET V3.0.1
+// VILLAGE WALLET V3.1.0
 // ============================================
+// v3.1.0 (Dec 2026): payment fees from src/v3/fees.ts: EIP-1559 with headroom on every
+//   network except BNB Chain (Ethereum's fixed legacy price could leave payments stuck),
+//   Polygon tip 30-100 gwei, ceilings on gas price / gas limit / total fee per network,
+//   Base/Optimism Ethereum data fee included, no Etherscan fee oracle; confirm screen shows
+//   the likely fee and the most it can be, "price unknown" instead of $0.00, and a red
+//   warning when the fee is high; coin payments check amount + fee before signing.
+//   Fee numbers fall back to the network's other public nodes (8 s timeout each);
+//   prices: Coinbase, with CoinGecko as backup; WBTC never shown as $1 when its price is missing.
+//   Signing with @noble/curves 1.9.7 (src/v3/signer.ts) instead of ethers/elliptic
+//   (elliptic advisory GHSA-848j-6mx2-7j84); random-source self-test before every new key.
 // v3.0.1 (24 Dec 2026): same app as 3.0.0, republished: updates over 2.5.1 (the first
 //   3.0.0 APK installed as a separate test app) and the release tag matches the source.
 // v3.0.0 (Phase 4, Dec 2026): card format v3
@@ -88,6 +98,8 @@ import { isV3, findTextRecord } from './src/v3/cardV3';
 import { prepareKeys, unlockCard, signAndWipe, CardFlowError, SignInput } from './src/v3/cardFlows';
 import { TapCancelled } from './src/v3/rnTransport';
 import { S, setV3Language, cardErrorText } from './src/v3/strings';
+import { planFees, isHighFee, FeeError, FeePlan, FEE_RULES } from './src/v3/fees';
+import { addressFromPrivateKey } from './src/v3/signer';
 
 
 // ============================================
@@ -185,7 +197,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: 'Current Address:',
     saveAddress: '💾 Save Address',
     scanCard: '📱 Scan NFC Card to Set Address',
-    version: 'Village Wallet v3.0.1',
+    version: 'Village Wallet v3.1.0',
     transactionsWorking: '✅ Transactions: Working',
     cheaperGas: '✅ Gas + Stablecoin Fixes',
     multiNetwork: '🌐 Multi-Network • Multi-Token',
@@ -313,7 +325,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: '現在のアドレス：',
     saveAddress: '💾 アドレスを保存',
     scanCard: '📱 NFCカードをスキャンしてアドレスを設定',
-    version: 'ビレッジウォレット v3.0.1 - 多言語',
+    version: 'ビレッジウォレット v3.1.0 - 多言語',
     pinFixed: '✅ PIN検証：修正済み',
     transactionsWorking: '✅ トランザクション：動作中',
     cheaperGas: '✅ ガス料金66〜80％削減',
@@ -452,7 +464,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: 'Adresse actuelle:',
     saveAddress: '💾 Enregistrer l\'adresse',
     scanCard: '📱 Scanner la carte NFC pour définir l\'adresse',
-    version: 'Village Wallet v3.0.1 - Multilingue',
+    version: 'Village Wallet v3.1.0 - Multilingue',
     pinFixed: '✅ Validation PIN: Corrigée',
     transactionsWorking: '✅ Transactions: Fonctionnent',
     cheaperGas: '✅ Frais de gaz 66-80% moins chers',
@@ -591,7 +603,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: 'Aktuelle Adresse:',
     saveAddress: '💾 Adresse speichern',
     scanCard: '📱 NFC-Karte scannen, um Adresse festzulegen',
-    version: 'Village Wallet v3.0.1 - Mehrsprachig',
+    version: 'Village Wallet v3.1.0 - Mehrsprachig',
     pinFixed: '✅ PIN-Validierung: Behoben',
     transactionsWorking: '✅ Transaktionen: Funktionieren',
     cheaperGas: '✅ 66-80% günstigere Gasgebühren',
@@ -730,7 +742,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: 'Dirección actual:',
     saveAddress: '💾 Guardar dirección',
     scanCard: '📱 Escanear tarjeta NFC para establecer dirección',
-    version: 'Village Wallet v3.0.1 - Multilingüe',
+    version: 'Village Wallet v3.1.0 - Multilingüe',
     pinFixed: '✅ Validación PIN: Corregida',
     transactionsWorking: '✅ Transacciones: Funcionando',
     cheaperGas: '✅ Tarifas de gas 66-80% más baratas',
@@ -869,7 +881,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: 'Τρέχουσα διεύθυνση:',
     saveAddress: '💾 Αποθήκευση διεύθυνσης',
     scanCard: '📱 Σάρωση κάρτας NFC για ορισμό διεύθυνσης',
-    version: 'Village Wallet v3.0.1 - Πολυγλωσσικό',
+    version: 'Village Wallet v3.1.0 - Πολυγλωσσικό',
     pinFixed: '✅ Επικύρωση PIN: Διορθωμένη',
     transactionsWorking: '✅ Συναλλαγές: Λειτουργούν',
     cheaperGas: '✅ Τέλη gas 66-80% φθηνότερα',
@@ -989,7 +1001,6 @@ const NETWORKS: Record<string, any> = {
     explorer: 'https://etherscan.io',
     chainId: 1,
     coingeckoId: 'ethereum',
-    etherscanGasApi: 'https://api.etherscan.io/v2/api?chainid=1&module=gastracker&action=gasoracle',
     networkType: 'mainnet',
     apiUrl: 'https://api.etherscan.io/api',
     apiKeyParam: 'apikey',
@@ -1007,7 +1018,6 @@ const NETWORKS: Record<string, any> = {
     explorer: 'https://polygonscan.com',
     chainId: 137,
     coingeckoId: 'matic-network',
-    etherscanGasApi: 'https://api.etherscan.io/v2/api?chainid=137&module=gastracker&action=gasoracle',
     networkType: 'sidechain',
     apiUrl: 'https://api.polygonscan.com/api',
     apiKeyParam: 'apikey',
@@ -1025,7 +1035,6 @@ const NETWORKS: Record<string, any> = {
     explorer: 'https://arbiscan.io',
     chainId: 42161,
     coingeckoId: 'ethereum',
-    etherscanGasApi: 'https://api.etherscan.io/v2/api?chainid=42161&module=gastracker&action=gasoracle',
     networkType: 'layer2',
     apiUrl: 'https://api.arbiscan.io/api',
     apiKeyParam: 'apikey',
@@ -1040,7 +1049,6 @@ const NETWORKS: Record<string, any> = {
     explorer: 'https://basescan.org',
     chainId: 8453,
     coingeckoId: 'ethereum',
-    etherscanGasApi: 'https://api.etherscan.io/v2/api?chainid=8453&module=gastracker&action=gasoracle',
     networkType: 'layer2',
     apiUrl: 'https://api.basescan.org/api',
     apiKeyParam: 'apikey',
@@ -1055,7 +1063,6 @@ const NETWORKS: Record<string, any> = {
     explorer: 'https://optimistic.etherscan.io',
     chainId: 10,
     coingeckoId: 'ethereum',
-    etherscanGasApi: 'https://api.etherscan.io/v2/api?chainid=10&module=gastracker&action=gasoracle',
     networkType: 'layer2',
     apiUrl: 'https://api-optimistic.etherscan.io/api',
     apiKeyParam: 'apikey',
@@ -1070,7 +1077,6 @@ const NETWORKS: Record<string, any> = {
     explorer: 'https://bscscan.com',
     chainId: 56,
     coingeckoId: 'binancecoin',
-    etherscanGasApi: 'https://api.etherscan.io/v2/api?chainid=56&module=gastracker&action=gasoracle',
     networkType: 'sidechain',
     apiUrl: 'https://api.bscscan.com/api',
     apiKeyParam: 'apikey',
@@ -1196,6 +1202,7 @@ interface GasEstimateResult {
   totalCost: ethers.BigNumber;
   strategy: 'eip1559' | 'legacy';
   actualCostEstimate?: ethers.BigNumber;
+  plan: FeePlan;
 }
 
 /** One coin or token held on one network; priceKey 'usd' means a stablecoin counted at $1. */
@@ -1206,19 +1213,25 @@ interface TransactionPreviewData {
   to: string;
   toENS?: string;
   amount: string;
-  amountUSD: string;
+  amountUSD: string | null; // null = price unknown
   gasPrice: string;
-  gasPriceUSD: string;
+  gasPriceUSD: string | null; // null = price unknown
   gasLimit: string;
   totalGas: string;
-  totalGasUSD: string;
+  totalGasUSD: string | null; // null = price unknown
   totalCost: string;
-  totalCostUSD: string;
+  totalCostUSD: string | null; // null = price unknown
   network: string;
   tokenSymbol: string;   // the network's coin (the fee is paid in it)
   amountSymbol?: string; // what is being paid, when it's a token (USDT, USDC…)
   strategy: string;
+  maxGas?: string;          // the most the fee can be, in the network's coin
+  highFee?: boolean;        // red warning on the confirm screen
+  dataFeeUnknown?: boolean; // Base/Optimism data fee couldn't be read
 }
+
+/** Dollar text for the confirm screen: "price unknown" instead of a made-up $0.00. */
+const usdText = (v?: string | null) => (v == null || v === '' ? S().priceUnknown : `$${v}`);
 
 interface Transaction {
   hash: string;
@@ -1491,13 +1504,12 @@ const TransactionPreviewModal = ({
                 <View style={[styles.detailRow, styles.highlightRow]}>
                   <Text style={styles.detailLabel}>{t.amount}</Text>
                   <Text style={styles.detailValueHighlight}>{data.amount} {data.amountSymbol || data.tokenSymbol}</Text>
-                  <Text style={styles.detailSubValue}>${data.amountUSD}</Text>
+                  <Text style={styles.detailSubValue}>{usdText(data.amountUSD)}</Text>
                 </View>
 
                 <View style={styles.detailRow}>
                   <Text style={styles.detailLabel}>{t.gasPrice}</Text>
                   <Text style={styles.detailValue}>{data.gasPrice}</Text>
-                  <Text style={styles.detailSubValue}>${data.gasPriceUSD}</Text>
                 </View>
 
                 <View style={styles.detailRow}>
@@ -1508,19 +1520,30 @@ const TransactionPreviewModal = ({
                 <View style={styles.detailRow}>
                   <Text style={styles.detailLabel}>{t.totalGasCost}</Text>
                   <Text style={styles.detailValue}>{data.totalGas} {data.tokenSymbol}</Text>
-                  <Text style={styles.detailSubValue}>${data.totalGasUSD}</Text>
+                  <Text style={styles.detailSubValue}>
+                    {usdText(data.totalGasUSD)}{data.maxGas ? ` · ${S().atMost(`${data.maxGas} ${data.tokenSymbol}`)}` : ''}
+                  </Text>
+                  {data.dataFeeUnknown ? <Text style={styles.detailSubValue}>{S().plusDataFee}</Text> : null}
                 </View>
+
+                {data.highFee ? (
+                  <View style={[styles.warningBox, { backgroundColor: 'rgba(239, 68, 68, 0.15)', borderColor: '#ef4444' }]}>
+                    <Text style={[styles.warningText, { color: '#fca5a5' }]}>{t.warningHighFee}</Text>
+                  </View>
+                ) : null}
 
                 <View style={styles.separator} />
 
                 <View style={[styles.detailRow, styles.highlightRow]}>
-                  <Text style={styles.detailLabel}>{t.totalCost}</Text>
+                  <Text style={styles.detailLabel}>
+                    {data.amountSymbol && data.amountSymbol !== data.tokenSymbol ? t.totalCost : S().totalAtMost}
+                  </Text>
                   <Text style={styles.detailValueLarge}>
                     {data.amountSymbol && data.amountSymbol !== data.tokenSymbol
                       ? `${data.amount} ${data.amountSymbol} + ${data.totalGas} ${data.tokenSymbol}`
                       : `${data.totalCost} ${data.tokenSymbol}`}
                   </Text>
-                  <Text style={styles.detailSubValue}>${data.totalCostUSD}</Text>
+                  <Text style={styles.detailSubValue}>{usdText(data.totalCostUSD)}</Text>
                 </View>
 
                 <View style={styles.detailRow}>
@@ -1551,38 +1574,56 @@ const TransactionPreviewModal = ({
   };
 
 // ============================================
-// GAS ESTIMATION (IMPROVED FOR ALL NETWORKS - V2.4.19)
+// PAYMENT FEES (v3.1: rules and limits in src/v3/fees.ts)
 // ============================================
 
-const getEtherscanGas = async (network: string): Promise<{ SafeGasPrice?: string; ProposeGasPrice?: string; FastGasPrice?: string } | null> => {
-  try {
-    let apiUrl: string;
-    const useProxy = CONFIG.API_PROXY_URL && CONFIG.API_PROXY_URL.trim();
-    
-    if (useProxy) {
-      // Route through privacy proxy
-      apiUrl = `${CONFIG.API_PROXY_URL}/api/gas?chainId=${NETWORKS[network].chainId}`;
-    } else {
-      apiUrl = NETWORKS[network].etherscanGasApi;
-      if (!apiUrl) return null;
-      // Append API key for direct calls
-      const apiKey = CONFIG.ETHERSCAN_API_KEY;
-      if (apiKey) apiUrl += `&apikey=${apiKey}`;
-    }
-    
-    const response = await fetch(apiUrl, { method: 'GET', headers: { 'Content-Type': 'application/json' } });
-    if (!response.ok) return null;
-    const data = await response.json();
-    if (data.status === '1' && data.result) {
-      return data.result;
-    }
-    return null;
-  } catch (error) {
-    secureLog.error('Gas API error');
-    return null;
-  }
+/**
+ * OP-stack (Base, Optimism) extra fees, read from the network's fee contract: the Ethereum data
+ * fee, and since the Isthmus upgrade an operator fee. Both are charged outside the gas limit.
+ */
+/** A network call that gives up after 8 s, so one slow node can't hold up a payment. */
+const withTimeout = <T,>(p: Promise<T>, ms = 8000): Promise<T> =>
+  Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))]);
+
+/** All public nodes listed for a network, in order. */
+const rpcListFor = (key: string): string[] => {
+  const n: any = NETWORKS[key];
+  return [n.rpc, n.fallbackRpc, n.fallbackRpc2, n.fallbackRpc3, n.fallbackRpc4, n.fallbackRpc5, n.fallbackRpc6].filter(Boolean);
 };
 
+interface FeeNumbers {
+  gasEstimate: ethers.BigNumber | null;
+  baseFee: ethers.BigNumber | null;
+  rpcTip: ethers.BigNumber | null;
+  rpcGasPrice: ethers.BigNumber | null;
+}
+
+/** The raw fee numbers from one node; anything missing or slow comes back as null. */
+const feeNumbersFrom = async (
+  provider: ethers.providers.Provider,
+  tx: { from: string; to: string; data?: string; value?: ethers.BigNumber },
+): Promise<FeeNumbers> => {
+  const rpc = provider as ethers.providers.JsonRpcProvider;
+  const [gasEstimate, block, rpcTip, rpcGasPrice] = await Promise.all([
+    withTimeout(provider.estimateGas(tx)).catch(() => null),
+    withTimeout(provider.getBlock('latest')).catch(() => null),
+    withTimeout(rpc.send('eth_maxPriorityFeePerGas', [])).then((v: string) => ethers.BigNumber.from(v)).catch(() => null),
+    withTimeout(provider.getGasPrice()).catch(() => null),
+  ]);
+  return { gasEstimate, baseFee: block?.baseFeePerGas ?? null, rpcTip, rpcGasPrice };
+};
+
+const OP_GAS_PRICE_ORACLE = '0x420000000000000000000000000000000000000F';
+const OP_ORACLE_ABI = [
+  'function getL1Fee(bytes) view returns (uint256)',
+  'function getOperatorFee(uint256) view returns (uint256)',
+];
+
+/**
+ * Fetch the raw fee numbers from the payment's own network and apply the fee rules
+ * (src/v3/fees.ts): per-network limits on gas price, gas limit and total fee; EIP-1559 with
+ * headroom everywhere except BNB Chain. Throws FeeError when a limit is exceeded.
+ */
 const estimateOptimalGas = async (
   provider: ethers.providers.Provider,
   tx: {
@@ -1594,148 +1635,67 @@ const estimateOptimalGas = async (
   network: string,
   isTokenTransfer: boolean = false
 ): Promise<GasEstimateResult> => {
-  try {
-    const networkInfo = NETWORKS[network];
-    const networkType = networkInfo.networkType;
-
-    let estimatedGas: ethers.BigNumber;
-    try {
-      estimatedGas = await provider.estimateGas(tx);
-    } catch (error) {
-      estimatedGas = isTokenTransfer 
-        ? ethers.BigNumber.from(65000) 
-        : ethers.BigNumber.from(21000);
-    }
-
-    const safeGasLimit = estimatedGas.mul(120).div(100);
-
-    // Layer 2 (Arbitrum, Optimism, Base): EIP-1559 with headroom.
-    // v2.5.1 FIX: using the node's gas price as an exact price failed whenever the base fee
-    // rose slightly before inclusion ("max fee per gas less than block base fee").
-    // maxFee = 2 x base fee + tip. Only base fee + tip is charged; the rest is never paid.
-    // The tip is kept tiny on purpose: ethers v5's default tip (1.5 gwei) is ~75x the whole
-    // fee on these networks. Arbitrum ignores tips entirely.
-    if (networkType === 'layer2') {
-      let baseFee: ethers.BigNumber | null = null;
+  let numbers = await feeNumbersFrom(provider, tx);
+  // Backup: if this node gave no usable fee numbers (or didn't answer in time), ask the
+  // network's other public nodes, each checked for the right chain ID, until one does.
+  // EIP-1559 networks want the base fee; a plain gas price is only the last resort.
+  const good = (n: FeeNumbers) => (FEE_RULES[network]?.mode === 'legacy' ? !!n.rpcGasPrice : !!n.baseFee);
+  if (!good(numbers)) {
+    for (const url of rpcListFor(network)) {
       try {
-        const block = await provider.getBlock('latest');
-        baseFee = block.baseFeePerGas || null;
+        const backup = new ethers.providers.JsonRpcProvider(url, { chainId: NETWORKS[network].chainId, name: NETWORKS[network].name.toLowerCase() });
+        const net = await withTimeout(backup.getNetwork());
+        if (net.chainId !== NETWORKS[network].chainId) continue;
+        const more = await feeNumbersFrom(backup, tx);
+        if (good(more)) {
+          numbers = { ...more, gasEstimate: numbers.gasEstimate ?? more.gasEstimate };
+          break;
+        }
+        if (!numbers.rpcGasPrice && more.rpcGasPrice) numbers = { ...numbers, rpcGasPrice: more.rpcGasPrice };
       } catch {
-        baseFee = null;
-      }
-      if (baseFee && baseFee.gt(0)) {
-        const MAX_L2_TIP = ethers.utils.parseUnits('0.01', 'gwei');
-        let tip = ethers.BigNumber.from(0);
-        if (network !== 'arbitrum') {
-          try {
-            const rpcTip = ethers.BigNumber.from(
-              await (provider as ethers.providers.JsonRpcProvider).send('eth_maxPriorityFeePerGas', [])
-            );
-            tip = rpcTip.gt(MAX_L2_TIP) ? MAX_L2_TIP : rpcTip;
-          } catch {
-            tip = ethers.utils.parseUnits('0.001', 'gwei');
-          }
-        }
-        const maxFeePerGas = baseFee.mul(2).add(tip);
-        const likelyPrice = baseFee.add(tip);
-        return {
-          gasLimit: safeGasLimit,
-          gasPrice: likelyPrice,
-          maxFeePerGas,
-          maxPriorityFeePerGas: tip,
-          totalCost: safeGasLimit.mul(maxFeePerGas), // worst case, used for balance checks
-          actualCostEstimate: safeGasLimit.mul(likelyPrice),
-          strategy: 'eip1559',
-        };
-      }
-      // No base fee available: legacy price with 25% headroom
-      const gasPrice = (await provider.getGasPrice()).mul(125).div(100);
-      const totalCost = safeGasLimit.mul(gasPrice);
-      return { gasLimit: safeGasLimit, gasPrice, totalCost, actualCostEstimate: totalCost, strategy: 'legacy' };
-    }
-
-    // FIX: For Ethereum mainnet, reduce gas price by using SafeGasPrice instead of average
-    const etherscanGas = await getEtherscanGas(network);
-    
-    if (etherscanGas?.SafeGasPrice && network === 'ethereum') {
-      try {
-        // Use SafeGasPrice directly for lower fees on Ethereum
-        const safeGwei = parseFloat(etherscanGas.SafeGasPrice);
-        const gasPrice = ethers.utils.parseUnits(safeGwei.toFixed(9), 'gwei');
-        const totalCost = safeGasLimit.mul(gasPrice);
-        
-        return {
-          gasLimit: safeGasLimit,
-          gasPrice: gasPrice,
-          totalCost: totalCost,
-          actualCostEstimate: totalCost,
-          strategy: 'legacy',
-        };
-      } catch (error) {
-        secureLog.error('Failed to parse gas data');
-      }
-    } else if (etherscanGas?.ProposeGasPrice) {
-      try {
-        const proposeGwei = parseFloat(etherscanGas.ProposeGasPrice);
-        const safeGwei = parseFloat(etherscanGas.SafeGasPrice || etherscanGas.ProposeGasPrice);
-        const avgGwei = (proposeGwei + safeGwei) / 2;
-        const gasPrice = ethers.utils.parseUnits(avgGwei.toFixed(9), 'gwei');
-        const totalCost = safeGasLimit.mul(gasPrice);
-        
-        return {
-          gasLimit: safeGasLimit,
-          gasPrice: gasPrice,
-          totalCost: totalCost,
-          actualCostEstimate: totalCost,
-          strategy: 'legacy',
-        };
-      } catch (error) {
-        secureLog.error('Failed to parse gas data');
+        continue;
       }
     }
-
-    const feeData = await provider.getFeeData();
-    
-    if (feeData.maxFeePerGas && feeData.maxPriorityFeePerGas) {
-      const totalCost = safeGasLimit.mul(feeData.maxFeePerGas);
-      
-      let actualCost = totalCost;
-      try {
-        const block = await provider.getBlock('latest');
-        if (block.baseFeePerGas) {
-          const likelyGasPrice = block.baseFeePerGas.add(feeData.maxPriorityFeePerGas);
-          actualCost = safeGasLimit.mul(likelyGasPrice);
-        }
-      } catch (error) {
-        actualCost = totalCost.mul(80).div(100);
-      }
-      
-      return {
-        gasLimit: safeGasLimit,
-        gasPrice: feeData.maxFeePerGas,
-        maxFeePerGas: feeData.maxFeePerGas,
-        maxPriorityFeePerGas: feeData.maxPriorityFeePerGas,
-        totalCost: totalCost,
-        actualCostEstimate: actualCost,
-        strategy: 'eip1559',
-      };
-    }
-    
-    const gasPrice = await provider.getGasPrice();
-    const totalCost = safeGasLimit.mul(gasPrice);
-    
-    return {
-      gasLimit: safeGasLimit,
-      gasPrice: gasPrice,
-      totalCost: totalCost,
-      actualCostEstimate: totalCost,
-      strategy: 'legacy',
-    };
-    
-  } catch (error) {
-    secureLog.error('Gas estimation failed');
-    throw new Error('Unable to estimate gas fees');
   }
+  const inputs = {
+    network, isToken: isTokenTransfer, gasEstimate: numbers.gasEstimate,
+    baseFee: numbers.baseFee, rpcTip: numbers.rpcTip, rpcGasPrice: numbers.rpcGasPrice, l1Fee: null as ethers.BigNumber | null,
+  };
+  let plan = planFees(inputs);
+
+  // Base / Optimism: add the Ethereum data fee for a transaction of this size
+  if (FEE_RULES[network]?.l1DataFee) {
+    try {
+      const unsigned = ethers.utils.serializeTransaction({
+        type: plan.mode === 'eip1559' ? 2 : 0,
+        chainId: NETWORKS[network].chainId, nonce: 0, to: tx.to, value: tx.value || 0, data: tx.data || '0x',
+        gasLimit: plan.gasLimit,
+        ...(plan.mode === 'eip1559'
+          ? { maxFeePerGas: plan.maxFeePerGas, maxPriorityFeePerGas: plan.maxPriorityFeePerGas }
+          : { gasPrice: plan.gasPrice }),
+      });
+      const oracle = new ethers.Contract(OP_GAS_PRICE_ORACLE, OP_ORACLE_ABI, provider);
+      const dataFee = await withTimeout<ethers.BigNumber>(oracle.getL1Fee(unsigned));
+      // Operator fee (0 on most chains today); networks without it answer with an error, counted as 0
+      const operatorFee = await withTimeout<ethers.BigNumber>(oracle.getOperatorFee(plan.gasLimit)).catch(() => ethers.BigNumber.from(0));
+      inputs.l1Fee = dataFee.add(operatorFee);
+      plan = planFees(inputs);
+    } catch (e) {
+      if (e instanceof FeeError) throw e;
+      // unknown data fee: shown as "plus a small data fee"
+    }
+  }
+
+  return {
+    gasLimit: plan.gasLimit,
+    gasPrice: plan.likelyPricePerGas,
+    maxFeePerGas: plan.maxFeePerGas,
+    maxPriorityFeePerGas: plan.maxPriorityFeePerGas,
+    totalCost: plan.maxFee,
+    actualCostEstimate: plan.likelyFee,
+    strategy: plan.mode,
+    plan,
+  };
 };
 
 // ============================================
@@ -2011,12 +1971,14 @@ export default function VillageWallet() {
     // POL-USD: Polygon's coin was renamed from MATIC to POL; whichever answers is used.
     const pairs = ['ETH-USD', 'MATIC-USD', 'POL-USD', 'BNB-USD', 'BTC-USD'];
     const newPrices: Record<string, number> = {};
+    const sane = (p: number) => Number.isFinite(p) && p > 0 && p < 10_000_000;
     for (const pair of pairs) {
       try {
-        const response = await fetch(`https://api.coinbase.com/v2/prices/${pair}/spot`);
+        const response = await withTimeout(fetch(`https://api.coinbase.com/v2/prices/${pair}/spot`));
         if (!response.ok) continue;
         const data = await response.json();
         const price = parseFloat(data.data.amount);
+        if (!sane(price)) continue;
         if (pair === 'ETH-USD') newPrices['ethereum'] = price;
         if (pair === 'MATIC-USD' || (pair === 'POL-USD' && !newPrices['matic-network'])) newPrices['matic-network'] = price;
         if (pair === 'BNB-USD') newPrices['binancecoin'] = price;
@@ -2025,8 +1987,30 @@ export default function VillageWallet() {
         continue;
       }
     }
+    // Backup source for anything Coinbase didn't give (prices are only shown, never used to set amounts)
+    let source = 'Coinbase';
+    const wanted = ['ethereum', 'matic-network', 'binancecoin', 'wrapped-bitcoin'];
+    if (wanted.some((k) => !newPrices[k])) {
+      try {
+        const r = await withTimeout(fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum,polygon-ecosystem-token,matic-network,binancecoin,bitcoin&vs_currencies=usd'));
+        if (r.ok) {
+          const j = await r.json();
+          const pick = (id: string) => (sane(Number(j?.[id]?.usd)) ? Number(j[id].usd) : 0);
+          const fill = (key: string, ...ids: string[]) => {
+            if (newPrices[key]) return;
+            for (const id of ids) { const p = pick(id); if (p) { newPrices[key] = p; source = 'Coinbase + CoinGecko'; return; } }
+          };
+          fill('ethereum', 'ethereum');
+          fill('matic-network', 'polygon-ecosystem-token', 'matic-network');
+          fill('binancecoin', 'binancecoin');
+          fill('wrapped-bitcoin', 'bitcoin');
+        }
+      } catch {
+        // no backup price: the app shows "price unknown"
+      }
+    }
     setPrices(newPrices);
-    setPriceSource('Coinbase');
+    setPriceSource(source);
     setPriceLoading(false);
   };
 
@@ -2036,7 +2020,9 @@ export default function VillageWallet() {
       return prices[network.coingeckoId] || 0;
     } else {
       const token = TOKENS[selectedToken];
-      return prices[token.coingeckoId] || 1.00;
+      // Dollar stablecoins count as $1; anything else without a price is unknown (0), never $1
+      if (['USDT', 'USDC', 'DAI'].includes(token.symbol)) return 1;
+      return prices[token.coingeckoId] || 0;
     }
   };
 
@@ -2052,7 +2038,7 @@ export default function VillageWallet() {
     const privateKey = decryptPrivateKey(card.encPrivKey || card.ekey, pinInput, card.serial);
     const bytes = ethers.utils.arrayify(privateKey);
     try {
-      return ethers.utils.computeAddress(bytes);
+      return addressFromPrivateKey(bytes);
     } finally {
       bytes.fill(0);
     }
@@ -2332,6 +2318,27 @@ export default function VillageWallet() {
     return ethers.utils.arrayify(privateKey);
   };
 
+  /** Fee estimate with the network's limits; a refused fee becomes a message in the user's language. */
+  const estimateWithLimits = async (
+    provider: ethers.providers.Provider,
+    tx: { from: string; to: string; data?: string; value?: ethers.BigNumber },
+    isToken: boolean,
+  ): Promise<GasEstimateResult> => {
+    try {
+      return await estimateOptimalGas(provider, tx, selectedNetwork, isToken);
+    } catch (e) {
+      if (!(e instanceof FeeError)) throw e;
+      const name = NETWORKS[selectedNetwork].name;
+      const coin = NETWORKS[selectedNetwork].symbol;
+      switch (e.code) {
+        case 'GAS_PRICE_TOO_HIGH': throw new Error(s3.feeGasPriceTooHigh(name, e.detail.gwei, e.detail.max));
+        case 'GAS_LIMIT_TOO_HIGH': throw new Error(s3.feeGasLimitTooHigh(name));
+        case 'FEE_TOO_HIGH': throw new Error(s3.feeTooHigh(name, formatTokenAmount(e.detail.fee), e.detail.max, coin));
+        default: throw new Error(s3.feeNoData);
+      }
+    }
+  };
+
   const processPayment = async () => {
     let keyBytes: Uint8Array | null = null;
     try {
@@ -2353,7 +2360,7 @@ export default function VillageWallet() {
         return;
       }
 
-      const fromAddress = ethers.utils.computeAddress(keyBytes);
+      const fromAddress = addressFromPrivateKey(keyBytes);
       // The key must belong to the address shown on the card
       if (cardData.addr && fromAddress.toLowerCase() !== String(cardData.addr).toLowerCase()) {
         setLoading(false);
@@ -2383,26 +2390,37 @@ export default function VillageWallet() {
       if (isNativeTransfer) {
         const amountWei = ethers.utils.parseEther(amount);
         const tx = { from: fromAddress, to: recipientAddress, value: amountWei };
-        const gasEstimate = await estimateOptimalGas(provider, tx, selectedNetwork, false);
+        const gasEstimate = await estimateWithLimits(provider, tx, false);
+        // The card must hold the amount plus the most the fee can be
+        const nativeBalance = await provider.getBalance(fromAddress);
+        const needed = amountWei.add(gasEstimate.totalCost);
+        if (nativeBalance.lt(needed)) {
+          throw new Error(s3.notEnoughForFee(formatTokenAmount(ethers.utils.formatEther(needed.sub(nativeBalance))), network.symbol));
+        }
         const actualGasEth = ethers.utils.formatEther(gasEstimate.actualCostEstimate || gasEstimate.totalCost);
+        const maxGasEth = ethers.utils.formatEther(gasEstimate.totalCost);
         const gasPriceGwei = ethers.utils.formatUnits(gasEstimate.gasPrice, 'gwei');
-        const tokenPrice = getTokenPrice();
-        const totalCostEth = ethers.utils.formatEther(amountWei.add(gasEstimate.totalCost));
+        const coinPrice = prices[network.coingeckoId] || 0;
+        const dollars = (x: string) => (coinPrice ? (parseFloat(x) * coinPrice).toFixed(2) : null);
+        const totalCostEth = ethers.utils.formatEther(needed);
         previewData = {
           to: recipientAddress,
           toENS: merchantDisplayName.endsWith('.eth') ? merchantDisplayName : undefined,
           amount: amount,
-          amountUSD: calculateUSD(amount),
+          amountUSD: dollars(amount),
           gasPrice: `${formatTokenAmount(gasPriceGwei)} Gwei`,
-          gasPriceUSD: (parseFloat(actualGasEth) * tokenPrice).toFixed(2),
+          gasPriceUSD: dollars(actualGasEth),
           gasLimit: gasEstimate.gasLimit.toString(),
           totalGas: formatTokenAmount(actualGasEth),
-          totalGasUSD: (parseFloat(actualGasEth) * tokenPrice).toFixed(2),
+          totalGasUSD: dollars(actualGasEth),
           totalCost: formatTokenAmount(totalCostEth),
-          totalCostUSD: (parseFloat(totalCostEth) * tokenPrice).toFixed(2),
+          totalCostUSD: dollars(totalCostEth),
           network: network.name,
           tokenSymbol: network.symbol,
           strategy: gasEstimate.strategy,
+          maxGas: formatTokenAmount(maxGasEth),
+          highFee: isHighFee(gasEstimate.plan, selectedNetwork, { nativeAmountWei: amountWei }),
+          dataFeeUnknown: gasEstimate.plan.l1FeeUnknown,
         };
         signInput = {
           to: recipientAddress, value: amountWei, nonce: pendingNonce, chainId: network.chainId,
@@ -2418,32 +2436,38 @@ export default function VillageWallet() {
         if (tokenBalance.lt(amountWei)) throw new Error(t.insufficientBalance);
         const data = contract.interface.encodeFunctionData('transfer', [recipientAddress, amountWei]);
         const tx = { from: fromAddress, to: tokenAddress, data };
-        const gasEstimate = await estimateOptimalGas(provider, tx, selectedNetwork, true);
+        const gasEstimate = await estimateWithLimits(provider, tx, true);
         const nativeBalance = await provider.getBalance(fromAddress);
         if (nativeBalance.lt(gasEstimate.totalCost)) {
           const shortfall = ethers.utils.formatEther(gasEstimate.totalCost.sub(nativeBalance));
           throw new Error(`${t.insufficientGas}: need ${formatTokenAmount(shortfall)} ${network.symbol}`);
         }
         const actualGasEth = ethers.utils.formatEther(gasEstimate.actualCostEstimate || gasEstimate.totalCost);
+        const maxGasEth = ethers.utils.formatEther(gasEstimate.totalCost);
         const gasPriceGwei = ethers.utils.formatUnits(gasEstimate.gasPrice, 'gwei');
         const nativeTokenPrice = prices[network.coingeckoId] || 0;
         const tokenPrice = getTokenPrice();
+        const amountUsd = tokenPrice ? parseFloat(amount) * tokenPrice : null;
+        const feeUsd = nativeTokenPrice ? parseFloat(actualGasEth) * nativeTokenPrice : null;
         previewData = {
           to: recipientAddress,
           toENS: merchantDisplayName.endsWith('.eth') ? merchantDisplayName : undefined,
           amount: amount,
-          amountUSD: (parseFloat(amount) * tokenPrice).toFixed(2),
+          amountUSD: amountUsd == null ? null : amountUsd.toFixed(2),
           gasPrice: `${formatTokenAmount(gasPriceGwei)} Gwei`,
-          gasPriceUSD: (parseFloat(actualGasEth) * nativeTokenPrice).toFixed(2),
+          gasPriceUSD: feeUsd == null ? null : feeUsd.toFixed(2),
           gasLimit: gasEstimate.gasLimit.toString(),
           totalGas: formatTokenAmount(actualGasEth),
-          totalGasUSD: (parseFloat(actualGasEth) * nativeTokenPrice).toFixed(2),
+          totalGasUSD: feeUsd == null ? null : feeUsd.toFixed(2),
           totalCost: amount,
-          totalCostUSD: (parseFloat(amount) * tokenPrice + parseFloat(actualGasEth) * nativeTokenPrice).toFixed(2),
+          totalCostUSD: amountUsd == null || feeUsd == null ? null : (amountUsd + feeUsd).toFixed(2),
           network: network.name,
           tokenSymbol: network.symbol,
           amountSymbol: token.symbol,
           strategy: gasEstimate.strategy,
+          maxGas: formatTokenAmount(maxGasEth),
+          highFee: isHighFee(gasEstimate.plan, selectedNetwork, { amountUsd, feeUsd }),
+          dataFeeUnknown: gasEstimate.plan.l1FeeUnknown,
         };
         signInput = {
           to: tokenAddress, value: 0, data, nonce: pendingNonce, chainId: network.chainId,
