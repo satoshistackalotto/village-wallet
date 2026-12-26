@@ -1,6 +1,8 @@
 // ============================================
-// VILLAGE WALLET V3.0.0
+// VILLAGE WALLET V3.0.1
 // ============================================
+// v3.0.1 (24 Dec 2026): same app as 3.0.0, republished: updates over 2.5.1 (the first
+//   3.0.0 APK installed as a separate test app) and the release tag matches the source.
 // v3.0.0 (Phase 4, Dec 2026): card format v3
 // - Make a card in the app: new wallet or replacement from a backup key.
 //   The PIN is protected by the NTAG215/216 chip itself (password + 5-try
@@ -183,7 +185,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: 'Current Address:',
     saveAddress: '💾 Save Address',
     scanCard: '📱 Scan NFC Card to Set Address',
-    version: 'Village Wallet v3.0.0',
+    version: 'Village Wallet v3.0.1',
     transactionsWorking: '✅ Transactions: Working',
     cheaperGas: '✅ Gas + Stablecoin Fixes',
     multiNetwork: '🌐 Multi-Network • Multi-Token',
@@ -311,7 +313,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: '現在のアドレス：',
     saveAddress: '💾 アドレスを保存',
     scanCard: '📱 NFCカードをスキャンしてアドレスを設定',
-    version: 'ビレッジウォレット v3.0.0 - 多言語',
+    version: 'ビレッジウォレット v3.0.1 - 多言語',
     pinFixed: '✅ PIN検証：修正済み',
     transactionsWorking: '✅ トランザクション：動作中',
     cheaperGas: '✅ ガス料金66〜80％削減',
@@ -450,7 +452,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: 'Adresse actuelle:',
     saveAddress: '💾 Enregistrer l\'adresse',
     scanCard: '📱 Scanner la carte NFC pour définir l\'adresse',
-    version: 'Village Wallet v3.0.0 - Multilingue',
+    version: 'Village Wallet v3.0.1 - Multilingue',
     pinFixed: '✅ Validation PIN: Corrigée',
     transactionsWorking: '✅ Transactions: Fonctionnent',
     cheaperGas: '✅ Frais de gaz 66-80% moins chers',
@@ -589,7 +591,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: 'Aktuelle Adresse:',
     saveAddress: '💾 Adresse speichern',
     scanCard: '📱 NFC-Karte scannen, um Adresse festzulegen',
-    version: 'Village Wallet v3.0.0 - Mehrsprachig',
+    version: 'Village Wallet v3.0.1 - Mehrsprachig',
     pinFixed: '✅ PIN-Validierung: Behoben',
     transactionsWorking: '✅ Transaktionen: Funktionieren',
     cheaperGas: '✅ 66-80% günstigere Gasgebühren',
@@ -728,7 +730,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: 'Dirección actual:',
     saveAddress: '💾 Guardar dirección',
     scanCard: '📱 Escanear tarjeta NFC para establecer dirección',
-    version: 'Village Wallet v3.0.0 - Multilingüe',
+    version: 'Village Wallet v3.0.1 - Multilingüe',
     pinFixed: '✅ Validación PIN: Corregida',
     transactionsWorking: '✅ Transacciones: Funcionando',
     cheaperGas: '✅ Tarifas de gas 66-80% más baratas',
@@ -867,7 +869,7 @@ const TRANSLATIONS: Record<string, any> = {
     currentAddress: 'Τρέχουσα διεύθυνση:',
     saveAddress: '💾 Αποθήκευση διεύθυνσης',
     scanCard: '📱 Σάρωση κάρτας NFC για ορισμό διεύθυνσης',
-    version: 'Village Wallet v3.0.0 - Πολυγλωσσικό',
+    version: 'Village Wallet v3.0.1 - Πολυγλωσσικό',
     pinFixed: '✅ Επικύρωση PIN: Διορθωμένη',
     transactionsWorking: '✅ Συναλλαγές: Λειτουργούν',
     cheaperGas: '✅ Τέλη gas 66-80% φθηνότερα',

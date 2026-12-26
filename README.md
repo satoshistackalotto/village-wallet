@@ -5,7 +5,7 @@
 > Make a card in the app, tap it to pay • 6 networks • USDT, USDC, DAI, WBTC • ENS names • Open source
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-3.0.0-blue.svg)](https://github.com/satoshistackalotto/village-wallet/releases/latest)
+[![Version](https://img.shields.io/badge/version-3.0.1-blue.svg)](https://github.com/satoshistackalotto/village-wallet/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/satoshistackalotto/village-wallet/total)](https://github.com/satoshistackalotto/village-wallet/releases)
 [![Security](https://img.shields.io/badge/security-read%20the%20limits-orange.svg)](#-how-your-pin-protects-a-v3-card)
 [![React Native](https://img.shields.io/badge/React%20Native-0.82-61dafb.svg)](https://reactnative.dev/)
@@ -75,7 +75,7 @@ Your money is on your cards, not in the app.
 
 ### ✅ Check your download
 The APK is signed with this certificate. Android shows it under the app's details, or check on a
-computer with `apksigner verify --print-certs village-wallet-v3.0.0.apk`:
+computer with `apksigner verify --print-certs village-wallet-v3.0.1.apk`:
 ```
 SHA-256: 6f:71:8e:a9:3e:9d:2b:31:d8:df:b4:15:a6:13:44:a4:4a:e0:2a:19:43:03:15:57:67:e5:06:8b:e3:3a:c6:15
 ```
