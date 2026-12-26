@@ -145,6 +145,8 @@ Only install Village Wallet from this page. Never from a link someone sends you.
 - **[Recovery page](https://satoshistackalotto.github.io/village-wallet/website/decrypt.html)**: only for **older v1/v2 cards**, to recover their key with the PIN. v3 cards are recovered with their backup key, which any Ethereum wallet can import.
 - **iOS**: not yet
 
+
+*Download count: the badge only counts releases that are still on GitHub. About 160 more downloads were on earlier releases that we removed during the December 2026 security clean-up.*
 ---
 
 ## 🌍 Supported Networks & Tokens
