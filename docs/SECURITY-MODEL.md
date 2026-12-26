@@ -125,9 +125,58 @@ app. The price is the weaker protection against recording described above. Neith
 - **Public testing:** we plan to hand out loaded v3 cards at developer events and invite people
   to break them. Report findings privately via
   [GitHub security advisories](https://github.com/satoshistackalotto/village-wallet/security/advisories/new).
-- **No professional audit yet.** We'd welcome one.
+- **Audited signing code:** from v3.1, payments are signed with @noble/curves (section 7).
+- **New signature methods:** we'll follow Ethereum's move away from today's curve when it comes.
+- **No professional audit of the app yet.** We'd welcome one.
 
-## 7. Your checklist
+## 7. The signing code, and the December 2026 elliptic-curve news
+
+These are two separate things that are easy to mix up.
+
+### The signing library (fixed in v3.1)
+Every Ethereum payment is signed with **ECDSA** on the curve **secp256k1**. Ethereum requires
+this, so every Ethereum wallet uses it, and so does Village Wallet. What can differ is the
+*code* that does the signing.
+
+- Up to v3.0.1 the app signed through ethers v5, which uses the `elliptic` library. `elliptic`
+  has an unfixed flaw ([GHSA-848j-6mx2-7j84 / CVE-2025-14505](https://github.com/advisories/GHSA-848j-6mx2-7j84),
+  January 2026): now and then it computes a wrong signature, and a wrong and a right signature
+  for the same payment can together reveal the private key.
+- Village Wallet was already protected in practice: every signature is checked before it
+  leaves the phone, so a wrong one would only have made a payment fail, never been sent.
+- **From v3.1 the app signs with [@noble/curves](https://github.com/paulmillr/noble-curves)**,
+  an audited library (Trail of Bits 2023, Cure53 2024), the same family the app already used
+  for card encryption. ethers no longer touches the private key. Each signature is checked twice
+  before sending: by @noble with the public key, and by recovering the sender from the finished
+  payment. In tests, 2,000 random payments on all six networks gave identical, valid signatures
+  with both libraries.
+
+### The curve news (not something any app can fix)
+*Written 26 December 2026; this is still developing.*
+
+- In early December the US government said AI companies had found weaknesses affecting "some
+  cryptography currently in use". [Anthropic and OpenAI](https://www.anthropic.com/news/joint-statement-cryptography)
+  said the weaknesses are in the underlying mathematics, have always existed, and aren't an
+  immediate threat to the public. The curves and key sizes affected weren't named.
+- Ethereum Foundation researchers say they have found a stronger, unpublished attack that
+  could reach secp256k1, and advised institutions whose public keys are exposed to move funds;
+  smaller holders, they said, need not act immediately.
+- As of late December no practical attack on secp256k1 has been shown in public. A paper
+  published on 16 December made one kind of attack cheaper, but still far from practical.
+
+What it means for Village Wallet:
+- **It's about the curve, not the code.** Every Ethereum and Bitcoin wallet uses secp256k1. No
+  library avoids it; the fix is for Ethereum itself to move to new signature methods. We'll
+  follow when it does.
+- **An attack would need a wallet's public key.** An address that has never sent a payment only
+  shows a hash of its public key. After a card's first payment, its public key is on the chain.
+- **Pocket money is a poor target.** Even the worrying estimates put cracking one key at very
+  large amounts of computing, far more than a card is meant to hold.
+- **If the news gets worse:** move money from cards that have made payments to a fresh address
+  (for example a new card: Make a card), and follow the Ethereum Foundation's guidance. We'll
+  update this page.
+
+## 8. Your checklist
 - Small amounts only; keep the backup key at home, never with the card.
 - A PIN that isn't a birthday or a pattern; cover the screen when you type it.
 - Pay only at phones you trust, with the official app.
