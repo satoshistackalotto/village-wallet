@@ -18,6 +18,7 @@
  */
 import { ethers } from 'ethers';
 import { randomBytes } from '@noble/hashes/utils';
+import { addressFromPrivateKey, signTransaction } from './signer';
 import {
   FORMAT_VERSION, SECRET_PAGE, SECRET_PAGES, CardKeys, PublicData,
   checkPin, deriveCardKeysAsync, openSecret, toHex, fromHex, decodeTextPayload, iterationsOf, parseNdefMessage, findTextRecord, NdefRec,
@@ -38,6 +39,7 @@ export type FlowErrorCode =
   | 'TAMPERED'            // secret doesn't decrypt or doesn't match the address
   | 'BAD_PIN'             // PIN doesn't meet the rules (create only)
   | 'BAD_KEY'             // backup key isn't a valid private key
+  | 'BAD_RANDOM'          // the phone's secure random source failed its self-test: no key made
   | 'CARD_LOST';          // card moved away / NFC error mid-way
 
 export class CardFlowError extends Error {
@@ -58,10 +60,28 @@ export function isValidPrivateKey(k: Uint8Array): boolean {
 export interface NewWallet { privateKey: Uint8Array; address: string }
 
 /** Fresh random wallet. Uses the phone's secure random source (react-native-get-random-values). */
+/**
+ * Self-test of the phone's secure random source, run before every new key.
+ * The 2026 Coldcard theft came from keys made with a random source that was far less random than
+ * it should have been. No test can prove randomness, but this catches a dead, stuck or
+ * constant source: two draws must differ, and each must contain many different byte values
+ * (32 truly random bytes almost always hold about 30; fewer than 12 practically never happens).
+ */
+export function checkRandomSource(): void {
+  const a = randomBytes(32);
+  const b = randomBytes(32);
+  const variety = (x: Uint8Array) => new Set(Array.from(x)).size;
+  if (a.every((v, i) => v === b[i]) || variety(a) < 12 || variety(b) < 12) {
+    throw new CardFlowError('BAD_RANDOM',
+      "This phone's secure random number source isn't working properly, so no key was made. Don't make cards on this phone.");
+  }
+}
+
 export function newWallet(): NewWallet {
+  checkRandomSource();
   for (;;) {
     const k = randomBytes(32);
-    if (isValidPrivateKey(k)) return { privateKey: k, address: ethers.utils.computeAddress(k) };
+    if (isValidPrivateKey(k)) return { privateKey: k, address: addressFromPrivateKey(k) };
   }
 }
 
@@ -74,7 +94,7 @@ export function importPrivateKey(input: string): NewWallet {
   }
   const k = fromHex(h);
   if (!isValidPrivateKey(k)) throw new CardFlowError('BAD_KEY', 'This is not a valid private key.');
-  return { privateKey: k, address: ethers.utils.computeAddress(k) };
+  return { privateKey: k, address: addressFromPrivateKey(k) };
 }
 
 /** Card serial: printed on the card and part of the key derivation. Random so it can't be guessed. */
@@ -313,7 +333,7 @@ export async function unlockCard(t: Transport, keys: CardKeys, expect: ExpectedC
     if (e instanceof NakError) throw new CardFlowError('CARD_LOST', 'The card moved away. Tap it again and hold it still.');
     throw new CardFlowError('TAMPERED', 'This card\'s secret does not match it. The card may be damaged or tampered with. Do not use it.');
   }
-  const address = ethers.utils.computeAddress(privateKey);
+  const address = addressFromPrivateKey(privateKey);
   if (address.toLowerCase() !== pub.data.addr.toLowerCase()) {
     privateKey.fill(0);
     throw new CardFlowError('TAMPERED', 'This card\'s key does not match its address. Do not use it.');
@@ -340,11 +360,13 @@ export interface Signed { signedTx: string; hash: string; from: string }
 /**
  * Sign a transaction and wipe the key bytes. The signed transaction is only sent
  * (provider.sendTransaction) when the customer confirms; cancelling just drops it.
+ * Signing uses @noble/curves (src/v3/signer.ts); two independent checks follow: noble verifies
+ * the signature, and ethers recovers the sender from the finished transaction.
  */
 export async function signAndWipe(privateKey: Uint8Array, input: SignInput): Promise<Signed> {
   try {
-    const wallet = new ethers.Wallet(privateKey);
-    const tx: ethers.providers.TransactionRequest = {
+    const fromAddress = addressFromPrivateKey(privateKey);
+    const tx: ethers.utils.UnsignedTransaction = {
       to: input.to,
       value: input.value ?? 0,
       data: input.data ?? '0x',
@@ -362,9 +384,9 @@ export async function signAndWipe(privateKey: Uint8Array, input: SignInput): Pro
       tx.gasPrice = input.gasPrice;
     }
     if (ethers.BigNumber.from(tx.gasLimit!).lte(0)) throw new Error('No gas limit: payment not signed');
-    const signedTx = await wallet.signTransaction(tx);
+    const signedTx = signTransaction(privateKey, tx);
     const parsed = ethers.utils.parseTransaction(signedTx);
-    if (!parsed.from || parsed.from.toLowerCase() !== wallet.address.toLowerCase()) {
+    if (!parsed.from || parsed.from.toLowerCase() !== fromAddress.toLowerCase()) {
       throw new Error('Signing check failed');
     }
     return { signedTx, hash: parsed.hash!, from: parsed.from };

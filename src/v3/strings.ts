@@ -36,6 +36,13 @@ export interface V3Strings {
   totalAllNetworks: string; checkingNetworks: (n: number) => string; somePricesUnknown: string;
   historyOn: (network: string) => string; emptyEverywhere: string; nothingOn: string;
   couldntCheck: string; tryAgain: string;
+  // fees
+  priceUnknown: string; atMost: (amount: string) => string; totalAtMost: string; plusDataFee: string;
+  feeNoData: string;
+  feeGasPriceTooHigh: (network: string, gwei: string, max: string) => string;
+  feeGasLimitTooHigh: (network: string) => string;
+  feeTooHigh: (network: string, fee: string, max: string, coin: string) => string;
+  notEnoughForFee: (need: string, coin: string) => string;
   // make a card
   ccTitle: string; ccIntro: string; ccAirplaneTip: string; ccNewWallet: string; ccReplace: string;
   ccStopTitle: string; ccStopMsg: string; ccKeepGoing: string; ccStop: string; ccNotMade: string;
@@ -64,7 +71,7 @@ export type CardErrorId =
   | 'otherDataQ' | 'pin6' | 'damaged' | 'differentCardFirst' | 'notBlankAnyMore' | 'movedWhileWriting'
   | 'writeCheckFailed' | 'differentCard' | 'notCardTappedFirst' | 'notCardTappedFirstSame' | 'wrongPin'
   | 'fake' | 'movedAway' | 'secretMismatch' | 'keyMismatch' | 'pinNot6' | 'pinEasy' | 'ntag213'
-  | 'notNtag' | 'damagedSetting' | 'noCardTapped' | 'noData' | 'noGasPrice' | 'noGasLimit' | 'signCheck';
+  | 'notNtag' | 'damagedSetting' | 'noCardTapped' | 'noData' | 'noGasPrice' | 'noGasLimit' | 'signCheck' | 'badRandom';
 
 const en: V3Strings = {
   cancel: 'Cancel', ok: 'OK', back: 'Back', continue: 'Continue', done: 'Done',
@@ -107,6 +114,15 @@ const en: V3Strings = {
   nothingOn: 'Nothing on:',
   couldntCheck: 'Couldn\'t check (no connection?):',
   tryAgain: 'Try again',
+  priceUnknown: 'price unknown',
+  atMost: (a) => `at most ${a}`,
+  totalAtMost: 'Total (at most)',
+  plusDataFee: 'plus a small Ethereum data fee',
+  feeNoData: 'The network gave no fee information. Try again in a moment.',
+  feeGasPriceTooHigh: (n, g, m) => `Fees on ${n} are unusually high right now (${g} gwei; the app's limit is ${m}). The payment was not signed. Try later, or use a cheaper network such as Arbitrum or Base.`,
+  feeGasLimitTooHigh: (n) => `The network asked for an unusually large amount of gas on ${n}. The payment was not signed. Try again, or use another network.`,
+  feeTooHigh: (n, f, m, c) => `This payment's fee could reach ${f} ${c}, above the app's limit of ${m} ${c} on ${n}. The payment was not signed. Try later, or use another network.`,
+  notEnoughForFee: (need, c) => `Not enough on the card for this amount plus the network fee: ${need} ${c} more is needed.`,
 
   ccTitle: 'Make a card',
   ccIntro: 'You need a blank NTAG215 or NTAG216 card. The card will be protected by a 6-digit PIN and locks itself for good after 5 wrong PINs in a row.',
@@ -191,6 +207,7 @@ const en: V3Strings = {
     noGasPrice: 'No gas price: payment not signed',
     noGasLimit: 'No gas limit: payment not signed',
     signCheck: 'Signing check failed',
+    badRandom: "This phone's secure random number source isn't working properly, so no key was made. Don't make cards on this phone.",
   },
   unfinishedCard: (a) => `This card was being made but wasn't finished (address ${a}). If you never sent money to that address, erase it and start again. If you did, use the backup key you wrote down for it to move the money first.`,
   hasWallet: (a) => `This card already holds a wallet${a ? ` (${a})` : ''}. It will not be overwritten. Move its funds first, or use a new card.`,
@@ -237,6 +254,15 @@ const jp: V3Strings = {
   nothingOn: '残高なし：',
   couldntCheck: '確認できませんでした（接続を確認してください）：',
   tryAgain: '再試行',
+  priceUnknown: '価格不明',
+  atMost: (a) => `最大 ${a}`,
+  totalAtMost: '合計（最大）',
+  plusDataFee: '少額のイーサリアムデータ手数料が別途かかります',
+  feeNoData: 'ネットワークから手数料の情報が得られませんでした。少し待ってからお試しください。',
+  feeGasPriceTooHigh: (n, g, m) => `現在${n}の手数料が異常に高くなっています（${g} gwei、アプリの上限は${m}）。支払いには署名していません。後でお試しいただくか、ArbitrumやBaseなど手数料の安いネットワークをご利用ください。`,
+  feeGasLimitTooHigh: (n) => `${n}でネットワークが異常に多いガスを要求しました。支払いには署名していません。もう一度お試しいただくか、別のネットワークをご利用ください。`,
+  feeTooHigh: (n, f, m, c) => `この支払いの手数料は最大${f} ${c}になる可能性があり、${n}でのアプリの上限${m} ${c}を超えています。支払いには署名していません。後でお試しいただくか、別のネットワークをご利用ください。`,
+  notEnoughForFee: (need, c) => `この金額とネットワーク手数料に対してカードの残高が足りません。あと${need} ${c}必要です。`,
 
   ccTitle: 'カードを作成',
   ccIntro: '空のNTAG215またはNTAG216カードが必要です。カードは6桁のPINで保護され、PINを5回続けて間違えると永久にロックされます。',
@@ -321,6 +347,7 @@ const jp: V3Strings = {
     noGasPrice: 'ガス価格が取得できないため、支払いに署名していません',
     noGasLimit: 'ガス上限が取得できないため、支払いに署名していません',
     signCheck: '署名の確認に失敗しました',
+    badRandom: 'この端末の安全な乱数生成が正しく動作していないため、鍵は作成されませんでした。この端末でカードを作らないでください。',
   },
   unfinishedCard: (a) => `このカードは作成途中で終わっています（アドレス ${a}）。このアドレスに送金したことがなければ、消去して最初からやり直してください。送金したことがある場合は、先に書き留めたバックアップキーを使ってお金を移してください。`,
   hasWallet: (a) => `このカードにはすでにウォレットが入っています${a ? `（${a}）` : ''}。上書きはしません。先に資金を移すか、新しいカードを使ってください。`,
@@ -367,6 +394,15 @@ const fr: V3Strings = {
   nothingOn: 'Rien sur :',
   couldntCheck: 'Vérification impossible (pas de connexion ?) :',
   tryAgain: 'Réessayer',
+  priceUnknown: 'prix inconnu',
+  atMost: (a) => `au plus ${a}`,
+  totalAtMost: 'Total (au plus)',
+  plusDataFee: 'plus de petits frais de données Ethereum',
+  feeNoData: 'Le réseau n\'a donné aucune information sur les frais. Réessayez dans un instant.',
+  feeGasPriceTooHigh: (n, g, m) => `Les frais sur ${n} sont anormalement élevés en ce moment (${g} gwei ; la limite de l'application est ${m}). Le paiement n'a pas été signé. Réessayez plus tard ou utilisez un réseau moins cher comme Arbitrum ou Base.`,
+  feeGasLimitTooHigh: (n) => `Le réseau a demandé une quantité de gas anormalement élevée sur ${n}. Le paiement n'a pas été signé. Réessayez ou utilisez un autre réseau.`,
+  feeTooHigh: (n, f, m, c) => `Les frais de ce paiement pourraient atteindre ${f} ${c}, au-delà de la limite de ${m} ${c} de l'application sur ${n}. Le paiement n'a pas été signé. Réessayez plus tard ou utilisez un autre réseau.`,
+  notEnoughForFee: (need, c) => `Pas assez sur la carte pour ce montant plus les frais de réseau : il manque ${need} ${c}.`,
 
   ccTitle: 'Créer une carte',
   ccIntro: 'Il vous faut une carte NTAG215 ou NTAG216 vierge. La carte sera protégée par un PIN à 6 chiffres et se bloquera définitivement après 5 PIN erronés d\'affilée.',
@@ -451,6 +487,7 @@ const fr: V3Strings = {
     noGasPrice: 'Prix du gas inconnu : paiement non signé',
     noGasLimit: 'Limite de gas inconnue : paiement non signé',
     signCheck: 'La vérification de la signature a échoué',
+    badRandom: 'La source de nombres aléatoires sécurisée de ce téléphone ne fonctionne pas correctement : aucune clé n\'a été créée. Ne créez pas de cartes sur ce téléphone.',
   },
   unfinishedCard: (a) => `La création de cette carte n'a pas été terminée (adresse ${a}). Si vous n'avez jamais envoyé d'argent à cette adresse, effacez-la et recommencez. Sinon, utilisez d'abord la clé de sauvegarde que vous avez notée pour transférer l'argent.`,
   hasWallet: (a) => `Cette carte contient déjà un portefeuille${a ? ` (${a})` : ''}. Il ne sera pas écrasé. Transférez d'abord ses fonds, ou utilisez une nouvelle carte.`,
@@ -497,6 +534,15 @@ const de: V3Strings = {
   nothingOn: 'Nichts auf:',
   couldntCheck: 'Konnte nicht prüfen (keine Verbindung?):',
   tryAgain: 'Erneut versuchen',
+  priceUnknown: 'Preis unbekannt',
+  atMost: (a) => `höchstens ${a}`,
+  totalAtMost: 'Summe (höchstens)',
+  plusDataFee: 'zzgl. einer kleinen Ethereum-Datengebühr',
+  feeNoData: 'Das Netzwerk hat keine Gebühreninformationen geliefert. Versuchen Sie es gleich noch einmal.',
+  feeGasPriceTooHigh: (n, g, m) => `Die Gebühren auf ${n} sind gerade ungewöhnlich hoch (${g} gwei; das Limit der App ist ${m}). Die Zahlung wurde nicht signiert. Versuchen Sie es später oder nutzen Sie ein günstigeres Netzwerk wie Arbitrum oder Base.`,
+  feeGasLimitTooHigh: (n) => `Das Netzwerk hat auf ${n} ungewöhnlich viel Gas verlangt. Die Zahlung wurde nicht signiert. Versuchen Sie es erneut oder nutzen Sie ein anderes Netzwerk.`,
+  feeTooHigh: (n, f, m, c) => `Die Gebühr dieser Zahlung könnte ${f} ${c} erreichen, mehr als das Limit der App von ${m} ${c} auf ${n}. Die Zahlung wurde nicht signiert. Versuchen Sie es später oder nutzen Sie ein anderes Netzwerk.`,
+  notEnoughForFee: (need, c) => `Nicht genug auf der Karte für diesen Betrag plus Netzwerkgebühr: Es fehlen ${need} ${c}.`,
 
   ccTitle: 'Karte erstellen',
   ccIntro: 'Sie benötigen eine leere NTAG215- oder NTAG216-Karte. Die Karte wird mit einer 6-stelligen PIN geschützt und sperrt sich nach 5 falschen PINs in Folge dauerhaft.',
@@ -581,6 +627,7 @@ const de: V3Strings = {
     noGasPrice: 'Kein Gaspreis: Zahlung nicht signiert',
     noGasLimit: 'Kein Gaslimit: Zahlung nicht signiert',
     signCheck: 'Signaturprüfung fehlgeschlagen',
+    badRandom: 'Die sichere Zufallszahlenquelle dieses Telefons funktioniert nicht richtig, deshalb wurde kein Schlüssel erstellt. Erstellen Sie auf diesem Telefon keine Karten.',
   },
   unfinishedCard: (a) => `Diese Karte wurde nicht fertig erstellt (Adresse ${a}). Wenn Sie nie Geld an diese Adresse gesendet haben, löschen Sie sie und beginnen Sie neu. Falls doch, übertragen Sie das Geld zuerst mit dem Backup-Schlüssel, den Sie dafür aufgeschrieben haben.`,
   hasWallet: (a) => `Auf dieser Karte ist bereits eine Wallet${a ? ` (${a})` : ''}. Sie wird nicht überschrieben. Übertragen Sie zuerst ihr Guthaben oder verwenden Sie eine neue Karte.`,
@@ -627,6 +674,15 @@ const es: V3Strings = {
   nothingOn: 'Nada en:',
   couldntCheck: 'No se pudo comprobar (¿sin conexión?):',
   tryAgain: 'Reintentar',
+  priceUnknown: 'precio desconocido',
+  atMost: (a) => `como máximo ${a}`,
+  totalAtMost: 'Total (como máximo)',
+  plusDataFee: 'más una pequeña comisión de datos de Ethereum',
+  feeNoData: 'La red no dio información sobre las comisiones. Vuelva a intentarlo en un momento.',
+  feeGasPriceTooHigh: (n, g, m) => `Las comisiones en ${n} son inusualmente altas ahora mismo (${g} gwei; el límite de la aplicación es ${m}). El pago no se firmó. Inténtelo más tarde o use una red más barata como Arbitrum o Base.`,
+  feeGasLimitTooHigh: (n) => `La red pidió una cantidad de gas inusualmente grande en ${n}. El pago no se firmó. Vuelva a intentarlo o use otra red.`,
+  feeTooHigh: (n, f, m, c) => `La comisión de este pago podría llegar a ${f} ${c}, por encima del límite de ${m} ${c} de la aplicación en ${n}. El pago no se firmó. Inténtelo más tarde o use otra red.`,
+  notEnoughForFee: (need, c) => `No hay suficiente en la tarjeta para este importe más la comisión de red: faltan ${need} ${c}.`,
 
   ccTitle: 'Crear una tarjeta',
   ccIntro: 'Necesita una tarjeta NTAG215 o NTAG216 en blanco. La tarjeta estará protegida por un PIN de 6 dígitos y se bloqueará para siempre tras 5 PIN incorrectos seguidos.',
@@ -711,6 +767,7 @@ const es: V3Strings = {
     noGasPrice: 'Sin precio del gas: pago no firmado',
     noGasLimit: 'Sin límite de gas: pago no firmado',
     signCheck: 'Falló la comprobación de la firma',
+    badRandom: 'La fuente segura de números aleatorios de este teléfono no funciona bien, así que no se creó ninguna clave. No cree tarjetas en este teléfono.',
   },
   unfinishedCard: (a) => `Esta tarjeta se estaba creando pero no se terminó (dirección ${a}). Si nunca envió dinero a esa dirección, bórrela y empiece de nuevo. Si lo hizo, use primero la clave de respaldo que anotó para mover el dinero.`,
   hasWallet: (a) => `Esta tarjeta ya contiene una billetera${a ? ` (${a})` : ''}. No se sobrescribirá. Mueva antes sus fondos o use una tarjeta nueva.`,
@@ -757,6 +814,15 @@ const el: V3Strings = {
   nothingOn: 'Τίποτα σε:',
   couldntCheck: 'Δεν ήταν δυνατός ο έλεγχος (χωρίς σύνδεση;):',
   tryAgain: 'Δοκιμάστε ξανά',
+  priceUnknown: 'άγνωστη τιμή',
+  atMost: (a) => `το πολύ ${a}`,
+  totalAtMost: 'Σύνολο (το πολύ)',
+  plusDataFee: 'συν ένα μικρό τέλος δεδομένων Ethereum',
+  feeNoData: 'Το δίκτυο δεν έδωσε πληροφορίες για τα τέλη. Δοκιμάστε ξανά σε λίγο.',
+  feeGasPriceTooHigh: (n, g, m) => `Τα τέλη στο ${n} είναι ασυνήθιστα υψηλά αυτή τη στιγμή (${g} gwei· το όριο της εφαρμογής είναι ${m}). Η πληρωμή δεν υπογράφηκε. Δοκιμάστε αργότερα ή χρησιμοποιήστε φθηνότερο δίκτυο, όπως Arbitrum ή Base.`,
+  feeGasLimitTooHigh: (n) => `Το δίκτυο ζήτησε ασυνήθιστα μεγάλη ποσότητα gas στο ${n}. Η πληρωμή δεν υπογράφηκε. Δοκιμάστε ξανά ή χρησιμοποιήστε άλλο δίκτυο.`,
+  feeTooHigh: (n, f, m, c) => `Το τέλος αυτής της πληρωμής θα μπορούσε να φτάσει τα ${f} ${c}, πάνω από το όριο της εφαρμογής (${m} ${c}) στο ${n}. Η πληρωμή δεν υπογράφηκε. Δοκιμάστε αργότερα ή χρησιμοποιήστε άλλο δίκτυο.`,
+  notEnoughForFee: (need, c) => `Δεν υπάρχουν αρκετά στην κάρτα για αυτό το ποσό συν το τέλος δικτύου: χρειάζονται ακόμη ${need} ${c}.`,
 
   ccTitle: 'Δημιουργία κάρτας',
   ccIntro: 'Χρειάζεστε μια κενή κάρτα NTAG215 ή NTAG216. Η κάρτα θα προστατεύεται με 6ψήφιο PIN και θα κλειδώνει οριστικά μετά από 5 συνεχόμενα λάθος PIN.',
@@ -841,6 +907,7 @@ const el: V3Strings = {
     noGasPrice: 'Δεν υπάρχει τιμή gas: η πληρωμή δεν υπογράφηκε',
     noGasLimit: 'Δεν υπάρχει όριο gas: η πληρωμή δεν υπογράφηκε',
     signCheck: 'Ο έλεγχος υπογραφής απέτυχε',
+    badRandom: 'Η ασφαλής πηγή τυχαίων αριθμών αυτού του τηλεφώνου δεν λειτουργεί σωστά, οπότε δεν δημιουργήθηκε κλειδί. Μη δημιουργείτε κάρτες σε αυτό το τηλέφωνο.',
   },
   unfinishedCard: (a) => `Η δημιουργία αυτής της κάρτας δεν ολοκληρώθηκε (διεύθυνση ${a}). Αν δεν στείλατε ποτέ χρήματα σε αυτή τη διεύθυνση, διαγράψτε την και ξεκινήστε από την αρχή. Αν στείλατε, χρησιμοποιήστε πρώτα το κλειδί αντιγράφου ασφαλείας που γράψατε για να μεταφέρετε τα χρήματα.`,
   hasWallet: (a) => `Αυτή η κάρτα έχει ήδη πορτοφόλι${a ? ` (${a})` : ''}. Δεν θα αντικατασταθεί. Μεταφέρετε πρώτα τα χρήματά της ή χρησιμοποιήστε νέα κάρτα.`,
