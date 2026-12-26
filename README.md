@@ -1,11 +1,11 @@
-# 🐘 Village Wallet v3.0
+# 🐘 Village Wallet v3.1
 
 **Open-source tap-to-pay crypto cards for Ethereum and beyond**
 
 > Make a card in the app, tap it to pay • 6 networks • USDT, USDC, DAI, WBTC • ENS names • Open source
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-3.0.1-blue.svg)](https://github.com/satoshistackalotto/village-wallet/releases/latest)
+[![Version](https://img.shields.io/badge/version-3.1.0-blue.svg)](https://github.com/satoshistackalotto/village-wallet/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/satoshistackalotto/village-wallet/total)](https://github.com/satoshistackalotto/village-wallet/releases)
 [![Security](https://img.shields.io/badge/security-read%20the%20limits-orange.svg)](#-how-your-pin-protects-a-v3-card)
 [![React Native](https://img.shields.io/badge/React%20Native-0.82-61dafb.svg)](https://reactnative.dev/)
@@ -25,7 +25,45 @@ No seed phrases. No accounts. No servers holding your money. Just a card, a PIN,
 
 ---
 
-## ✨ What's New in v3.0
+## ✨ What's New in v3.1
+
+### ✍️ Safer signing
+Payments are now signed with **@noble/curves**, an audited library, instead of the `elliptic`
+library inside ethers v5, which has an unfixed flaw that can produce a wrong signature
+([CVE-2025-14505](https://github.com/advisories/GHSA-848j-6mx2-7j84)). Each signature is checked
+twice before it's sent. Payments still use ECDSA, as every Ethereum wallet must.
+This is **not** a fix for December's elliptic-curve news, which is about the curve itself:
+[what that news means for your card](docs/SECURITY-MODEL.md#7-the-signing-code-and-the-december-2026-elliptic-curve-news).
+
+### 💸 Fees you can trust
+- Every network except BNB Chain now uses EIP-1559 pricing with room for the fee to rise, while
+  only the real fee is charged. Ethereum's old fixed price, which could leave a payment stuck
+  (and block the card), is gone.
+- **Limits on every network** for the price, the gas and the total fee: a broken or dishonest
+  node can't make a customer pay an absurd fee. Above a limit the app refuses before signing and
+  explains why.
+- Polygon's minimum tip is respected; Base and Optimism's extra data and operator fees are counted.
+- The confirm screen shows the likely fee and **the most it can be**, "price unknown" instead
+  of a made-up $0.00, and a **red warning** when the fee is 10% or more of the payment.
+- Coin payments check that the card holds the amount plus the fee before signing.
+
+### 🛟 Backups when a service fails
+- Fee numbers come straight from the network. If one node doesn't answer, the app asks the
+  next (4 to 7 independent nodes per network). Etherscan is no longer needed for fees.
+- Prices come from Coinbase, with CoinGecko as backup. Prices are only shown, never used to set
+  amounts.
+
+### 🎲 Random-number self-test
+Before every new card, the app checks the phone's secure random source and refuses to make a key
+if it looks broken: the lesson of 2026's Coldcard theft, which came from keys made with too little
+randomness.
+
+### Fixed
+- WBTC was shown as worth $1 when its price couldn't be fetched.
+
+---
+
+## ✨ v3.0: make cards in the app
 
 ### 💳 Make cards in the app: no generator, no NFC Tools, no browser
 Everything now happens inside Village Wallet. **The web Card Generator is retired**, and you
@@ -75,13 +113,14 @@ Your money is on your cards, not in the app.
 
 ### ✅ Check your download
 The APK is signed with this certificate. Android shows it under the app's details, or check on a
-computer with `apksigner verify --print-certs village-wallet-v3.0.1.apk`:
+computer with `apksigner verify --print-certs village-wallet-v3.1.0.apk`:
 ```
 SHA-256: 6f:71:8e:a9:3e:9d:2b:31:d8:df:b4:15:a6:13:44:a4:4a:e0:2a:19:43:03:15:57:67:e5:06:8b:e3:3a:c6:15
 ```
 Only install Village Wallet from this page. Never from a link someone sends you.
 
 ### Earlier versions
+- **v3.0.1:** v3.0 republished so it updates over v2.5.1 and the release source matches the app.
 - **v2.5.1:** release key signing, Android 7 certificates, L2 fee fix, honest security notes.
 - **v2.5.0:** PBKDF2 card encryption (v2), API key removed from the app, double-spend nonce
   check, EIP-55 checksum check, RPC chain-ID check. See [`docs/SECURITY-AUDIT-v2.5.0.md`](docs/SECURITY-AUDIT-v2.5.0.md)
@@ -328,10 +367,12 @@ Full layout, including the older v1/v2 formats: [`docs/NFC-FORMAT-SPEC.md`](docs
 - **v3 cards made in the app**, PIN guarded by the chip (5-try lock), tested on real NTAG215 cards
 - Balances on every network at once
 - Transaction history with spam filter
+- **Audited signing** (@noble/curves), fee limits on every network, backup nodes and prices
 - 6 languages
 - API privacy proxy
 
 ### 🔜 Next
+- Clear handling of stuck payments; remember the merchant's address and network
 - **Move all money off a card** (to your own wallet or a new card, without showing the key)
 - **Optional longer PIN or passphrase** for larger amounts
 - **Secure-element cards** (open-source Keycard) alongside NTAG cards
@@ -339,6 +380,7 @@ Full layout, including the older v1/v2 formats: [`docs/NFC-FORMAT-SPEC.md`](docs
 - Native-speaker review of the translations
 
 ### 🔮 Later
+- New signature methods when Ethereum adopts them (see the curve news in the security model)
 - NTAG 424 DNA "premium" cards (genuine-card check on every tap)
 - **Village mode**: community payment terminals, spending limits and a village ledger
 - iOS app, Google Play listing
