@@ -168,6 +168,15 @@
             </div>
         </div>
         <div class="faq-item">
+            <button class="faq-question">I've read that elliptic-curve cryptography was weakened. Is my card safe?</button>
+            <div class="faq-answer">
+                <p>In December 2026, AI companies and the US government said they had found weaknesses in the mathematics behind some widely used cryptography, including possibly the curve every Ethereum and Bitcoin wallet uses. They said it isn't an immediate threat, and as of late December no practical attack on that curve has been shown in public.</p>
+                <p>This is about the curve itself, not about Village Wallet's code, so no app can fix it: Ethereum will have to move to new signature methods, and we'll follow. Separately, version 3.1 replaced a signing library that had its own, unrelated flaw.</p>
+                <p>For pocket-money cards there's nothing to do right now. If the news gets worse, move money from cards that have already made payments to a new card. Details: <a href="https://github.com/satoshistackalotto/village-wallet/blob/main/docs/SECURITY-MODEL.md">security model, section 7</a>.</p>
+            </div>
+        </div>
+
+        <div class="faq-item">
             <button class="faq-question">Can someone steal my money if they find my card?</button>
             <div class="faq-answer">
                 <p><strong>A v3 card: very unlikely.</strong> Without your PIN they get 5 guesses, then the card locks for good. If they also know your PIN, they can spend straight away, so never keep the PIN with the card, and move the money with your backup key if the card goes missing.</p>
